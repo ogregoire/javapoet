@@ -9,7 +9,7 @@
     <version>7</version>
   </parent>
 
-  <groupId>com.squareup</groupId>
+  <groupId>be.imgn.javapoet</groupId>
   <artifactId>javapoet</artifactId>
   <version>1.14.0-SNAPSHOT</version>
 
@@ -151,7 +151,7 @@
         <configuration>
           <archive>
             <manifestEntries>
-              <Automatic-Module-Name>com.squareup.javapoet</Automatic-Module-Name>
+              <Automatic-Module-Name>be.imgn.javapoet</Automatic-Module-Name>
             </manifestEntries>
           </archive>
         </configuration>
