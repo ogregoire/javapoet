@@ -17,7 +17,7 @@
 import static com.google.common.truth.Truth.assertThat;
 
 import com.squareup.javapoet.ClassName;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Since it is impossible to import classes from the default package into other

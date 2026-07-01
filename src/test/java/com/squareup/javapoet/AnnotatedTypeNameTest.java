@@ -19,13 +19,10 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Map;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class AnnotatedTypeNameTest {
 
@@ -42,12 +39,14 @@ public class AnnotatedTypeNameTest {
   public @interface TypeUseAnnotation {}
 
 
-  @Test(expected=NullPointerException.class) public void nullAnnotationArray() {
-    TypeName.BOOLEAN.annotated((AnnotationSpec[]) null);
+  @Test public void nullAnnotationArray() {
+    assertThrows(NullPointerException.class,
+        () -> TypeName.BOOLEAN.annotated((AnnotationSpec[]) null));
   }
 
-  @Test(expected=NullPointerException.class) public void nullAnnotationList() {
-    TypeName.DOUBLE.annotated((List<AnnotationSpec>) null);
+  @Test public void nullAnnotationList() {
+    assertThrows(NullPointerException.class,
+        () -> TypeName.DOUBLE.annotated((List<AnnotationSpec>) null));
   }
 
   @Test public void annotated() {

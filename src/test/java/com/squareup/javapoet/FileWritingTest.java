@@ -25,21 +25,17 @@ import java.nio.file.Path;
 import java.util.Date;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
 import static com.google.common.truth.Truth.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.*;
 
-@RunWith(JUnit4.class)
 public final class FileWritingTest {
   // Used for testing java.io File behavior.
-  @Rule public final TemporaryFolder tmp = new TemporaryFolder();
+  @TempDir Path tmp;
 
   // Used for testing java.nio.file Path behavior.
   private final FileSystem fs = Jimfs.newFileSystem(Configuration.unix());
@@ -65,7 +61,7 @@ public final class FileWritingTest {
   @Test public void fileNotDirectory() throws IOException {
     TypeSpec type = TypeSpec.classBuilder("Test").build();
     JavaFile javaFile = JavaFile.builder("example", type).build();
-    File file = new File(tmp.newFolder("foo"), "bar");
+    File file = new File(Files.createDirectories(tmp.resolve("foo")).toFile(), "bar");
     file.createNewFile();
     try {
       javaFile.writeTo(file);
@@ -86,9 +82,9 @@ public final class FileWritingTest {
 
   @Test public void fileDefaultPackage() throws IOException {
     TypeSpec type = TypeSpec.classBuilder("Test").build();
-    JavaFile.builder("", type).build().writeTo(tmp.getRoot());
+    JavaFile.builder("", type).build().writeTo(tmp.toFile());
 
-    File testFile = new File(tmp.getRoot(), "Test.java");
+    File testFile = new File(tmp.toFile(), "Test.java");
     assertThat(testFile.exists()).isTrue();
   }
 
@@ -116,11 +112,11 @@ public final class FileWritingTest {
 
   @Test public void fileNestedClasses() throws IOException {
     TypeSpec type = TypeSpec.classBuilder("Test").build();
-    JavaFile.builder("foo", type).build().writeTo(tmp.getRoot());
-    JavaFile.builder("foo.bar", type).build().writeTo(tmp.getRoot());
-    JavaFile.builder("foo.bar.baz", type).build().writeTo(tmp.getRoot());
+    JavaFile.builder("foo", type).build().writeTo(tmp.toFile());
+    JavaFile.builder("foo.bar", type).build().writeTo(tmp.toFile());
+    JavaFile.builder("foo.bar.baz", type).build().writeTo(tmp.toFile());
 
-    File fooDir = new File(tmp.getRoot(), "foo");
+    File fooDir = new File(tmp.toFile(), "foo");
     File fooFile = new File(fooDir, "Test.java");
     File barDir = new File(fooDir, "bar");
     File barFile = new File(barDir, "Test.java");
