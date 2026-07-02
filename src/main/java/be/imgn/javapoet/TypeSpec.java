@@ -54,6 +54,7 @@ public final class TypeSpec {
   public final List<TypeVariableName> typeVariables;
   public final TypeName superclass;
   public final List<TypeName> superinterfaces;
+  public final List<TypeName> permittedSubclasses;
   public final Map<String, TypeSpec> enumConstants;
   public final List<FieldSpec> fieldSpecs;
   public final CodeBlock staticBlock;
@@ -75,6 +76,7 @@ public final class TypeSpec {
     this.typeVariables = Util.immutableList(builder.typeVariables);
     this.superclass = builder.superclass;
     this.superinterfaces = Util.immutableList(builder.superinterfaces);
+    this.permittedSubclasses = Util.immutableList(builder.permittedSubclasses);
     this.enumConstants = Util.immutableMap(builder.enumConstants);
     this.fieldSpecs = Util.immutableList(builder.fieldSpecs);
     this.staticBlock = builder.staticBlock.build();
@@ -110,6 +112,7 @@ public final class TypeSpec {
     this.typeVariables = Collections.emptyList();
     this.superclass = null;
     this.superinterfaces = Collections.emptyList();
+    this.permittedSubclasses = Collections.emptyList();
     this.enumConstants = Collections.emptyMap();
     this.fieldSpecs = Collections.emptyList();
     this.staticBlock = type.staticBlock;
@@ -186,6 +189,7 @@ public final class TypeSpec {
     builder.typeVariables.addAll(typeVariables);
     builder.superclass = superclass;
     builder.superinterfaces.addAll(superinterfaces);
+    builder.permittedSubclasses.addAll(permittedSubclasses);
     builder.enumConstants.putAll(enumConstants);
     builder.fieldSpecs.addAll(fieldSpecs);
     builder.methodSpecs.addAll(methodSpecs);
@@ -268,6 +272,16 @@ public final class TypeSpec {
           codeWriter.emit(" implements");
           boolean firstType = true;
           for (TypeName type : implementsTypes) {
+            if (!firstType) codeWriter.emit(",");
+            codeWriter.emit(" $T", type);
+            firstType = false;
+          }
+        }
+
+        if (!permittedSubclasses.isEmpty()) {
+          codeWriter.emit(" permits");
+          boolean firstType = true;
+          for (TypeName type : permittedSubclasses) {
             if (!firstType) codeWriter.emit(",");
             codeWriter.emit(" $T", type);
             firstType = false;
@@ -459,6 +473,7 @@ public final class TypeSpec {
     public final List<Modifier> modifiers = new ArrayList<>();
     public final List<TypeVariableName> typeVariables = new ArrayList<>();
     public final List<TypeName> superinterfaces = new ArrayList<>();
+    public final List<TypeName> permittedSubclasses = new ArrayList<>();
     public final List<FieldSpec> fieldSpecs = new ArrayList<>();
     public final List<MethodSpec> methodSpecs = new ArrayList<>();
     public final List<TypeSpec> typeSpecs = new ArrayList<>();
@@ -611,6 +626,53 @@ public final class TypeSpec {
         TypeElement superInterfaceElement =
             (TypeElement) ((DeclaredType) superinterface).asElement();
         avoidClashesWithNestedClasses(superInterfaceElement);
+      }
+      return this;
+    }
+
+    public Builder addPermittedSubclasses(Iterable<? extends TypeName> permittedSubclasses) {
+      checkArgument(permittedSubclasses != null, "permittedSubclasses == null");
+      for (TypeName permittedSubclass : permittedSubclasses) {
+        addPermittedSubclass(permittedSubclass);
+      }
+      return this;
+    }
+
+    public Builder addPermittedSubclass(TypeName permittedSubclass) {
+      checkState(kind == Kind.CLASS || kind == Kind.INTERFACE,
+          "only classes and interfaces can have permitted subclasses, not " + this.kind);
+      checkArgument(permittedSubclass != null, "permittedSubclass == null");
+      this.permittedSubclasses.add(permittedSubclass);
+      return this;
+    }
+
+    public Builder addPermittedSubclass(Type permittedSubclass) {
+      return addPermittedSubclass(permittedSubclass, true);
+    }
+
+    public Builder addPermittedSubclass(Type permittedSubclass,
+        boolean avoidNestedTypeNameClashes) {
+      addPermittedSubclass(TypeName.get(permittedSubclass));
+      if (avoidNestedTypeNameClashes) {
+        Class<?> clazz = getRawType(permittedSubclass);
+        if (clazz != null) {
+          avoidClashesWithNestedClasses(clazz);
+        }
+      }
+      return this;
+    }
+
+    public Builder addPermittedSubclass(TypeMirror permittedSubclass) {
+      return addPermittedSubclass(permittedSubclass, true);
+    }
+
+    public Builder addPermittedSubclass(TypeMirror permittedSubclass,
+        boolean avoidNestedTypeNameClashes) {
+      addPermittedSubclass(TypeName.get(permittedSubclass));
+      if (avoidNestedTypeNameClashes && permittedSubclass instanceof DeclaredType) {
+        TypeElement permittedSubclassElement =
+            (TypeElement) ((DeclaredType) permittedSubclass).asElement();
+        avoidClashesWithNestedClasses(permittedSubclassElement);
       }
       return this;
     }
@@ -813,6 +875,14 @@ public final class TypeSpec {
 
       for (TypeName superinterface : superinterfaces) {
         checkArgument(superinterface != null, "superinterfaces contains null");
+      }
+
+      for (TypeName permittedSubclass : permittedSubclasses) {
+        checkArgument(permittedSubclass != null, "permittedSubclasses contains null");
+      }
+      if (!permittedSubclasses.isEmpty()) {
+        checkState(modifiers.contains(Modifier.SEALED),
+            "non-sealed type %s cannot declare permitted subclasses", name);
       }
 
       if (!typeVariables.isEmpty()) {

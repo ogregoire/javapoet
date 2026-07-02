@@ -1927,6 +1927,50 @@ public final class TypeSpecTest {
         + "}\n");
   }
 
+  @Test public void classSealed() {
+    TypeSpec taco = TypeSpec.classBuilder("Taco")
+        .addModifiers(Modifier.SEALED)
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "sealed class Taco {\n"
+        + "}\n");
+  }
+
+  @Test public void classNonSealed() {
+    TypeSpec taco = TypeSpec.classBuilder("Taco")
+        .addModifiers(Modifier.NON_SEALED)
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "non-sealed class Taco {\n"
+        + "}\n");
+  }
+
+  @Test public void interfaceSealed() {
+    TypeSpec shape = TypeSpec.interfaceBuilder("Shape")
+        .addModifiers(Modifier.SEALED)
+        .build();
+    assertThat(toString(shape)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "sealed interface Shape {\n"
+        + "}\n");
+  }
+
+  @Test public void interfaceNonSealed() {
+    TypeSpec shape = TypeSpec.interfaceBuilder("Shape")
+        .addModifiers(Modifier.NON_SEALED)
+        .build();
+    assertThat(toString(shape)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "non-sealed interface Shape {\n"
+        + "}\n");
+  }
+
   @Test public void nullModifiersAddition() {
     assertThatThrownBy(() -> TypeSpec.classBuilder("Taco").addModifiers((Modifier) null).build())
         .isInstanceOf(IllegalArgumentException.class)
@@ -2745,5 +2789,165 @@ public final class TypeSpecTest {
         .build();
     JavaFileObject jfo = JavaFile.builder("example", range).build().toJavaFileObject();
     assertThat(TestCompiler.compiles(jfo)).isTrue();
+  }
+
+  @Test public void classImplementsExtendsPermits() {
+    TypeSpec taco = TypeSpec.classBuilder("Taco")
+        .addModifiers(Modifier.ABSTRACT, Modifier.SEALED)
+        .superclass(ClassName.get("com.squareup.tacos", "AbstractFood"))
+        .addSuperinterface(Serializable.class)
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "BeefTaco"))
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "FishTaco"))
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.io.Serializable;\n"
+        + "\n"
+        + "abstract sealed class Taco extends AbstractFood implements Serializable"
+        + " permits BeefTaco, FishTaco {\n"
+        + "}\n");
+  }
+
+  @Test public void interfaceExtendsPermits() {
+    TypeSpec shape = TypeSpec.interfaceBuilder("Shape")
+        .addModifiers(Modifier.SEALED)
+        .addSuperinterface(Serializable.class)
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "Circle"))
+        .build();
+    assertThat(toString(shape)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.io.Serializable;\n"
+        + "\n"
+        + "sealed interface Shape extends Serializable permits Circle {\n"
+        + "}\n");
+  }
+
+  @Test public void multiplePermittedSubclassesAddition() {
+    TypeSpec shape = TypeSpec.interfaceBuilder("Shape")
+        .addModifiers(Modifier.SEALED)
+        .addPermittedSubclasses(Arrays.asList(
+            ClassName.get("com.squareup.tacos", "Circle"),
+            ClassName.get("com.squareup.tacos", "Square")))
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "Triangle"))
+        .build();
+    assertThat(toString(shape)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "sealed interface Shape permits Circle, Square, Triangle {\n"
+        + "}\n");
+  }
+
+  @Test public void nullPermittedSubclassThrows() {
+    TypeSpec.Builder builder = TypeSpec.classBuilder("Taco").addModifiers(Modifier.SEALED);
+    assertThatThrownBy(() -> builder.addPermittedSubclass((TypeName) null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("permittedSubclass == null");
+  }
+
+  @Test public void nullPermittedSubclassesThrows() {
+    TypeSpec.Builder builder = TypeSpec.classBuilder("Taco").addModifiers(Modifier.SEALED);
+    assertThatThrownBy(() -> builder.addPermittedSubclasses(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("permittedSubclasses == null");
+  }
+
+  @Test public void nullInPermittedSubclassesThrows() {
+    TypeSpec.Builder builder = TypeSpec.classBuilder("Taco").addModifiers(Modifier.SEALED);
+    assertThatThrownBy(() -> builder.addPermittedSubclasses(
+        Arrays.asList(ClassName.OBJECT, null)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("permittedSubclass == null");
+  }
+
+  @Test public void permittedSubclassOnlyValidForClassesAndInterfaces() {
+    ClassName circle = ClassName.get("com.squareup.tacos", "Circle");
+    assertThatThrownBy(() -> TypeSpec.enumBuilder("Shape").addPermittedSubclass(circle))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> TypeSpec.annotationBuilder("Shape").addPermittedSubclass(circle))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test public void permittedSubclassOnRecordThrows() {
+    ClassName circle = ClassName.get("com.squareup.tacos", "Circle");
+    assertThatThrownBy(() -> TypeSpec.recordBuilder("Shape").addPermittedSubclass(circle))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test public void permittedSubclassFromType() {
+    TypeSpec taco = TypeSpec.classBuilder("Taco")
+        .addModifiers(Modifier.SEALED)
+        .addPermittedSubclass(Serializable.class)
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.io.Serializable;\n"
+        + "\n"
+        + "sealed class Taco permits Serializable {\n"
+        + "}\n");
+  }
+
+  @Test public void permittedSubclassFromTypeMirror(Elements elements) {
+    TypeMirror mirror = elements.getTypeElement("java.io.Serializable").asType();
+    TypeSpec taco = TypeSpec.classBuilder("Taco")
+        .addModifiers(Modifier.SEALED)
+        .addPermittedSubclass(mirror)
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.io.Serializable;\n"
+        + "\n"
+        + "sealed class Taco permits Serializable {\n"
+        + "}\n");
+  }
+
+  @Test public void permitsWithoutSealedThrows() {
+    TypeSpec.Builder builder = TypeSpec.classBuilder("Taco")
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "BeefTaco"));
+    assertThatThrownBy(builder::build)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("non-sealed type Taco cannot declare permitted subclasses");
+  }
+
+  @Test public void permittedSubclassesToBuilder() {
+    TypeSpec shape = TypeSpec.interfaceBuilder("Shape")
+        .addModifiers(Modifier.SEALED)
+        .addPermittedSubclass(ClassName.get("com.squareup.tacos", "Circle"))
+        .build();
+    TypeSpec copy = shape.toBuilder().build();
+    assertThat(copy)
+        .isEqualTo(shape)
+        .hasSameHashCodeAs(shape);
+    assertThat(copy.permittedSubclasses).isEqualTo(shape.permittedSubclasses);
+  }
+
+  @Test public void sealedInterfacePermitsRecordCompiles() {
+    TypeSpec shapes = TypeSpec.classBuilder("Shapes")
+        .addType(TypeSpec.interfaceBuilder("Shape")
+            .addModifiers(Modifier.SEALED)
+            .addPermittedSubclass(ClassName.get("example", "Shapes", "Circle"))
+            .build())
+        .addType(TypeSpec.recordBuilder("Circle")
+            .addSuperinterface(ClassName.get("example", "Shapes", "Shape"))
+            .recordConstructor(MethodSpec.compactConstructorBuilder()
+                .addParameter(double.class, "radius")
+                .build())
+            .build())
+        .build();
+    JavaFile file = JavaFile.builder("example", shapes).build();
+    assertThat(file).hasToString(""
+        + "package example;\n"
+        + "\n"
+        + "class Shapes {\n"
+        + "  sealed interface Shape permits Circle {\n"
+        + "  }\n"
+        + "\n"
+        + "  record Circle(double radius) implements Shape {\n"
+        + "  }\n"
+        + "}\n");
+    assertThat(TestCompiler.compiles(file.toJavaFileObject())).isTrue();
   }
 }
