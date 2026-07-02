@@ -21,8 +21,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.*;
 
 public class AnnotatedTypeNameTest {
 
@@ -40,29 +39,29 @@ public class AnnotatedTypeNameTest {
 
 
   @Test public void nullAnnotationArray() {
-    assertThrows(NullPointerException.class,
-        () -> TypeName.BOOLEAN.annotated((AnnotationSpec[]) null));
+    assertThatExceptionOfType(NullPointerException.class)
+        .isThrownBy(() -> TypeName.BOOLEAN.annotated((AnnotationSpec[]) null));
   }
 
   @Test public void nullAnnotationList() {
-    assertThrows(NullPointerException.class,
-        () -> TypeName.DOUBLE.annotated((List<AnnotationSpec>) null));
+    assertThatExceptionOfType(NullPointerException.class)
+        .isThrownBy(() -> TypeName.DOUBLE.annotated((List<AnnotationSpec>) null));
   }
 
   @Test public void annotated() {
     TypeName simpleString = TypeName.get(String.class);
-    assertFalse(simpleString.isAnnotated());
-    assertEquals(simpleString, TypeName.get(String.class));
+    assertThat(simpleString.isAnnotated()).isFalse();
+    assertThat(simpleString).isEqualTo(TypeName.get(String.class));
 
     TypeName annotated = simpleString.annotated(NEVER_NULL);
-    assertTrue(annotated.isAnnotated());
-    assertEquals(annotated, annotated.annotated());
+    assertThat(annotated.isAnnotated()).isTrue();
+    assertThat(annotated).isEqualTo(annotated.annotated());
   }
 
   @Test public void annotatedType() {
     TypeName type = TypeName.get(String.class);
     TypeName actual = type.annotated(TYPE_USE_ANNOTATION);
-    assertThat(actual.toString()).isEqualTo("java.lang. @" + TUA + " String");
+    assertThat(actual).hasToString("java.lang. @" + TUA + " String");
   }
 
   @Test public void annotatedTwice() {
@@ -70,32 +69,31 @@ public class AnnotatedTypeNameTest {
     TypeName actual =
         type.annotated(NEVER_NULL)
             .annotated(TYPE_USE_ANNOTATION);
-    assertThat(actual.toString())
-        .isEqualTo("java.lang. @" + NN + " @" + TUA + " String");
+    assertThat(actual).hasToString("java.lang. @" + NN + " @" + TUA + " String");
   }
 
   @Test public void annotatedParameterizedType() {
     TypeName type = ParameterizedTypeName.get(List.class, String.class);
     TypeName actual = type.annotated(TYPE_USE_ANNOTATION);
-    assertThat(actual.toString()).isEqualTo("java.util. @" + TUA + " List<java.lang.String>");
+    assertThat(actual).hasToString("java.util. @" + TUA + " List<java.lang.String>");
   }
 
   @Test public void annotatedArgumentOfParameterizedType() {
     TypeName type = TypeName.get(String.class).annotated(TYPE_USE_ANNOTATION);
     TypeName actual = ParameterizedTypeName.get(ClassName.get(List.class), type);
-    assertThat(actual.toString()).isEqualTo("java.util.List<java.lang. @" + TUA + " String>");
+    assertThat(actual).hasToString("java.util.List<java.lang. @" + TUA + " String>");
   }
 
   @Test public void annotatedWildcardTypeNameWithSuper() {
     TypeName type = TypeName.get(String.class).annotated(TYPE_USE_ANNOTATION);
     TypeName actual = WildcardTypeName.supertypeOf(type);
-    assertThat(actual.toString()).isEqualTo("? super java.lang. @" + TUA + " String");
+    assertThat(actual).hasToString("? super java.lang. @" + TUA + " String");
   }
 
   @Test public void annotatedWildcardTypeNameWithExtends() {
     TypeName type = TypeName.get(String.class).annotated(TYPE_USE_ANNOTATION);
     TypeName actual = WildcardTypeName.subtypeOf(type);
-    assertThat(actual.toString()).isEqualTo("? extends java.lang. @" + TUA + " String");
+    assertThat(actual).hasToString("? extends java.lang. @" + TUA + " String");
   }
 
   @Test public void annotatedEquivalence() {
@@ -108,34 +106,35 @@ public class AnnotatedTypeNameTest {
   }
 
   private void annotatedEquivalence(TypeName type) {
-    assertFalse(type.isAnnotated());
-    assertEquals(type, type);
-    assertEquals(type.annotated(TYPE_USE_ANNOTATION), type.annotated(TYPE_USE_ANNOTATION));
-    assertNotEquals(type, type.annotated(TYPE_USE_ANNOTATION));
-    assertEquals(type.hashCode(), type.hashCode());
-    assertEquals(type.annotated(TYPE_USE_ANNOTATION).hashCode(),
-        type.annotated(TYPE_USE_ANNOTATION).hashCode());
-    assertNotEquals(type.hashCode(), type.annotated(TYPE_USE_ANNOTATION).hashCode());
+    assertThat(type.isAnnotated()).isFalse();
+    assertThat(type)
+        .isEqualTo(type)
+        .hasSameHashCodeAs(type)
+        .isNotEqualTo(type.annotated(TYPE_USE_ANNOTATION))
+        .doesNotHaveSameHashCodeAs(type.annotated(TYPE_USE_ANNOTATION));
+    assertThat(type.annotated(TYPE_USE_ANNOTATION))
+        .isEqualTo(type.annotated(TYPE_USE_ANNOTATION))
+        .hasSameHashCodeAs(type.annotated(TYPE_USE_ANNOTATION));
   }
 
   // https://github.com/square/javapoet/issues/431
   @Test public void annotatedNestedType() {
     TypeName type = TypeName.get(Map.Entry.class).annotated(TYPE_USE_ANNOTATION);
-    assertThat(type.toString()).isEqualTo("java.util.Map. @" + TUA + " Entry");
+    assertThat(type).hasToString("java.util.Map. @" + TUA + " Entry");
   }
 
   @Test public void annotatedEnclosingAndNestedType() {
     TypeName type = ((ClassName) TypeName.get(Map.class).annotated(TYPE_USE_ANNOTATION))
         .nestedClass("Entry").annotated(TYPE_USE_ANNOTATION);
-    assertThat(type.toString()).isEqualTo("java.util. @" + TUA + " Map. @" + TUA + " Entry");
+    assertThat(type).hasToString("java.util. @" + TUA + " Map. @" + TUA + " Entry");
   }
 
   // https://github.com/square/javapoet/issues/431
   @Test public void annotatedNestedParameterizedType() {
     TypeName type = ParameterizedTypeName.get(Map.Entry.class, Byte.class, Byte.class)
         .annotated(TYPE_USE_ANNOTATION);
-    assertThat(type.toString())
-        .isEqualTo("java.util.Map. @" + TUA + " Entry<java.lang.Byte, java.lang.Byte>");
+    assertThat(type)
+        .hasToString("java.util.Map. @" + TUA + " Entry<java.lang.Byte, java.lang.Byte>");
   }
 
   @Test public void withoutAnnotationsOnAnnotatedEnclosingAndNestedType() {
@@ -162,26 +161,26 @@ public class AnnotatedTypeNameTest {
   // https://github.com/square/javapoet/issues/614
    @Test public void annotatedArrayType() {
     TypeName type = ArrayTypeName.of(ClassName.get(Object.class)).annotated(TYPE_USE_ANNOTATION);
-    assertThat(type.toString()).isEqualTo("java.lang.Object @" + TUA + " []");
+    assertThat(type).hasToString("java.lang.Object @" + TUA + " []");
   }
 
   @Test public void annotatedArrayElementType() {
     TypeName type = ArrayTypeName.of(ClassName.get(Object.class).annotated(TYPE_USE_ANNOTATION));
-    assertThat(type.toString()).isEqualTo("java.lang. @" + TUA + " Object[]");
+    assertThat(type).hasToString("java.lang. @" + TUA + " Object[]");
   }
 
   // https://github.com/square/javapoet/issues/614
   @Test public void annotatedOuterMultidimensionalArrayType() {
     TypeName type = ArrayTypeName.of(ArrayTypeName.of(ClassName.get(Object.class)))
         .annotated(TYPE_USE_ANNOTATION);
-    assertThat(type.toString()).isEqualTo("java.lang.Object @" + TUA + " [][]");
+    assertThat(type).hasToString("java.lang.Object @" + TUA + " [][]");
   }
 
   // https://github.com/square/javapoet/issues/614
   @Test public void annotatedInnerMultidimensionalArrayType() {
     TypeName type = ArrayTypeName.of(ArrayTypeName.of(ClassName.get(Object.class))
         .annotated(TYPE_USE_ANNOTATION));
-    assertThat(type.toString()).isEqualTo("java.lang.Object[] @" + TUA + " []");
+    assertThat(type).hasToString("java.lang.Object[] @" + TUA + " []");
   }
 
   // https://github.com/square/javapoet/issues/614
@@ -194,7 +193,7 @@ public class AnnotatedTypeNameTest {
                 .build())
         .varargs()
         .build();
-    assertThat(varargsMethod.toString()).isEqualTo(""
+    assertThat(varargsMethod).hasToString(""
         + "void m(java.lang.Object @" + TUA + " []... p) {\n"
         + "}\n");
   }
@@ -209,7 +208,7 @@ public class AnnotatedTypeNameTest {
                 .build())
         .varargs()
         .build();
-    assertThat(varargsMethod.toString()).isEqualTo(""
+    assertThat(varargsMethod).hasToString(""
         + "void m(java.lang.Object[] @" + TUA + " ... p) {\n"
         + "}\n");
   }

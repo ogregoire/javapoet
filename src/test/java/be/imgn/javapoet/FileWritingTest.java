@@ -15,47 +15,44 @@
  */
 package be.imgn.javapoet;
 
-import com.google.common.jimfs.Configuration;
-import com.google.common.jimfs.Jimfs;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Date;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
-import static com.google.common.truth.Truth.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.*;
 
 public final class FileWritingTest {
   // Used for testing java.io File behavior.
   @TempDir Path tmp;
 
   // Used for testing java.nio.file Path behavior.
-  private final FileSystem fs = Jimfs.newFileSystem(Configuration.unix());
-  private final Path fsRoot = fs.getRootDirectories().iterator().next();
+  @TempDir Path fsRoot;
 
   // Used for testing annotation processor Filer behavior.
-  private final TestFiler filer = new TestFiler(fs, fsRoot);
+  private TestFiler filer;
+
+  @BeforeEach public void setUp() {
+    filer = new TestFiler(fsRoot.getFileSystem(), fsRoot);
+  }
 
   @Test public void pathNotDirectory() throws IOException {
     TypeSpec type = TypeSpec.classBuilder("Test").build();
     JavaFile javaFile = JavaFile.builder("example", type).build();
-    Path path = fs.getPath("/foo/bar");
+    Path path = fsRoot.resolve("foo").resolve("bar");
     Files.createDirectories(path.getParent());
     Files.createFile(path);
-    try {
-      javaFile.writeTo(path);
-      fail();
-    } catch (IllegalArgumentException e) {
-      assertThat(e.getMessage()).isEqualTo("path /foo/bar exists but is not a directory.");
-    }
+    assertThatThrownBy(() -> javaFile.writeTo(path))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("path " + path + " exists but is not a directory.");
   }
 
   @Test public void fileNotDirectory() throws IOException {
@@ -63,13 +60,9 @@ public final class FileWritingTest {
     JavaFile javaFile = JavaFile.builder("example", type).build();
     File file = new File(Files.createDirectories(tmp.resolve("foo")).toFile(), "bar");
     file.createNewFile();
-    try {
-      javaFile.writeTo(file);
-      fail();
-    } catch (IllegalArgumentException e) {
-      assertThat(e.getMessage()).isEqualTo(
-          "path " + file.getPath() + " exists but is not a directory.");
-    }
+    assertThatThrownBy(() -> javaFile.writeTo(file))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("path " + file.getPath() + " exists but is not a directory.");
   }
 
   @Test public void pathDefaultPackage() throws IOException {
@@ -102,9 +95,9 @@ public final class FileWritingTest {
     JavaFile.builder("foo.bar", type).build().writeTo(fsRoot);
     JavaFile.builder("foo.bar.baz", type).build().writeTo(fsRoot);
 
-    Path fooPath = fsRoot.resolve(fs.getPath("foo", "Test.java"));
-    Path barPath = fsRoot.resolve(fs.getPath("foo", "bar", "Test.java"));
-    Path bazPath = fsRoot.resolve(fs.getPath("foo", "bar", "baz", "Test.java"));
+    Path fooPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "Test.java"));
+    Path barPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "bar", "Test.java"));
+    Path bazPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "bar", "baz", "Test.java"));
     assertThat(Files.exists(fooPath)).isTrue();
     assertThat(Files.exists(barPath)).isTrue();
     assertThat(Files.exists(bazPath)).isTrue();
@@ -133,9 +126,9 @@ public final class FileWritingTest {
     JavaFile.builder("foo.bar", type).build().writeTo(filer);
     JavaFile.builder("foo.bar.baz", type).build().writeTo(filer);
 
-    Path fooPath = fsRoot.resolve(fs.getPath("foo", "Test.java"));
-    Path barPath = fsRoot.resolve(fs.getPath("foo", "bar", "Test.java"));
-    Path bazPath = fsRoot.resolve(fs.getPath("foo", "bar", "baz", "Test.java"));
+    Path fooPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "Test.java"));
+    Path barPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "bar", "Test.java"));
+    Path bazPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "bar", "baz", "Test.java"));
     assertThat(Files.exists(fooPath)).isTrue();
     assertThat(Files.exists(barPath)).isTrue();
     assertThat(Files.exists(bazPath)).isTrue();
@@ -157,10 +150,11 @@ public final class FileWritingTest {
     JavaFile.builder("example", test1).build().writeTo(filer);
     JavaFile.builder("example", test2).build().writeTo(filer);
 
-    Path testPath1 = fsRoot.resolve(fs.getPath("example", "Test1.java"));
-    assertThat(filer.getOriginatingElements(testPath1)).containsExactly(element1_1);
-    Path testPath2 = fsRoot.resolve(fs.getPath("example", "Test2.java"));
-    assertThat(filer.getOriginatingElements(testPath2)).containsExactly(element2_1, element2_2);
+    Path testPath1 = fsRoot.resolve(fsRoot.getFileSystem().getPath("example", "Test1.java"));
+    assertThat(filer.getOriginatingElements(testPath1)).containsExactlyInAnyOrder(element1_1);
+    Path testPath2 = fsRoot.resolve(fsRoot.getFileSystem().getPath("example", "Test2.java"));
+    assertThat(filer.getOriginatingElements(testPath2))
+        .containsExactlyInAnyOrder(element2_1, element2_2);
   }
 
   @Test public void filerClassesWithTabIndent() throws IOException {
@@ -174,7 +168,7 @@ public final class FileWritingTest {
         .build();
     JavaFile.builder("foo", test).indent("\t").build().writeTo(filer);
 
-    Path fooPath = fsRoot.resolve(fs.getPath("foo", "Test.java"));
+    Path fooPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "Test.java"));
     assertThat(Files.exists(fooPath)).isTrue();
     String source = new String(Files.readAllBytes(fooPath));
 
@@ -204,7 +198,7 @@ public final class FileWritingTest {
         .build();
     javaFile.writeTo(fsRoot);
 
-    Path fooPath = fsRoot.resolve(fs.getPath("foo", "Taco.java"));
+    Path fooPath = fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "Taco.java"));
     assertThat(new String(Files.readAllBytes(fooPath), UTF_8)).isEqualTo(""
         + "// Pi\u00f1ata\u00a1\n"
         + "package foo;\n"
@@ -217,6 +211,7 @@ public final class FileWritingTest {
     JavaFile javaFile = JavaFile.builder("foo", TypeSpec.classBuilder("Taco").build()).build();
     Path filePath = javaFile.writeToPath(fsRoot);
     // Cast to avoid ambiguity between assertThat(Path) and assertThat(Iterable<?>)
-    assertThat((Iterable<?>) filePath).isEqualTo(fsRoot.resolve(fs.getPath("foo", "Taco.java")));
+    assertThat((Iterable<?>) filePath)
+        .isEqualTo(fsRoot.resolve(fsRoot.getFileSystem().getPath("foo", "Taco.java")));
   }
 }

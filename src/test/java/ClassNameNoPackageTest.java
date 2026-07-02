@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import static com.google.common.truth.Truth.assertThat;
+import static org.assertj.core.api.Assertions.*;
 
 import be.imgn.javapoet.ClassName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +28,6 @@ public final class ClassNameNoPackageTest {
     ClassName className = ClassName.get(ClassNameNoPackageTest.class);
     assertThat(className.packageName()).isEqualTo("");
     assertThat(className.simpleName()).isEqualTo("ClassNameNoPackageTest");
-    assertThat(className.toString()).isEqualTo("ClassNameNoPackageTest");
+    assertThat(className).hasToString("ClassNameNoPackageTest");
   }
 }

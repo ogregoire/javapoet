@@ -21,112 +21,84 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.*;
 
 public final class CodeBlockTest {
   @Test public void equalsAndHashCode() {
     CodeBlock a = CodeBlock.builder().build();
     CodeBlock b = CodeBlock.builder().build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
     a = CodeBlock.builder().add("$L", "taco").build();
     b = CodeBlock.builder().add("$L", "taco").build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
   }
 
   @Test public void of() {
     CodeBlock a = CodeBlock.of("$L taco", "delicious");
-    assertThat(a.toString()).isEqualTo("delicious taco");
+    assertThat(a).hasToString("delicious taco");
   }
 
   @Test public void isEmpty() {
-    assertTrue(CodeBlock.builder().isEmpty());
-    assertTrue(CodeBlock.builder().add("").isEmpty());
-    assertFalse(CodeBlock.builder().add(" ").isEmpty());
+    assertThat(CodeBlock.builder().isEmpty()).isTrue();
+    assertThat(CodeBlock.builder().add("").isEmpty()).isTrue();
+    assertThat(CodeBlock.builder().add(" ").isEmpty()).isFalse();
   }
 
   @Test public void indentCannotBeIndexed() {
-    try {
-      CodeBlock.builder().add("$1>", "taco").build();
-      fail();
-    } catch (IllegalArgumentException exp) {
-      assertThat(exp)
-          .hasMessageThat()
-          .isEqualTo("$$, $>, $<, $[, $], $W, and $Z may not have an index");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1>", "taco").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("$$, $>, $<, $[, $], $W, and $Z may not have an index");
   }
 
   @Test public void deindentCannotBeIndexed() {
-    try {
-      CodeBlock.builder().add("$1<", "taco").build();
-      fail();
-    } catch (IllegalArgumentException exp) {
-      assertThat(exp)
-          .hasMessageThat()
-          .isEqualTo("$$, $>, $<, $[, $], $W, and $Z may not have an index");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1<", "taco").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("$$, $>, $<, $[, $], $W, and $Z may not have an index");
   }
 
   @Test public void dollarSignEscapeCannotBeIndexed() {
-    try {
-      CodeBlock.builder().add("$1$", "taco").build();
-      fail();
-    } catch (IllegalArgumentException exp) {
-      assertThat(exp)
-          .hasMessageThat()
-          .isEqualTo("$$, $>, $<, $[, $], $W, and $Z may not have an index");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1$", "taco").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("$$, $>, $<, $[, $], $W, and $Z may not have an index");
   }
 
   @Test public void statementBeginningCannotBeIndexed() {
-    try {
-      CodeBlock.builder().add("$1[", "taco").build();
-      fail();
-    } catch (IllegalArgumentException exp) {
-      assertThat(exp)
-          .hasMessageThat()
-          .isEqualTo("$$, $>, $<, $[, $], $W, and $Z may not have an index");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1[", "taco").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("$$, $>, $<, $[, $], $W, and $Z may not have an index");
   }
 
   @Test public void statementEndingCannotBeIndexed() {
-    try {
-      CodeBlock.builder().add("$1]", "taco").build();
-      fail();
-    } catch (IllegalArgumentException exp) {
-      assertThat(exp)
-          .hasMessageThat()
-          .isEqualTo("$$, $>, $<, $[, $], $W, and $Z may not have an index");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1]", "taco").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("$$, $>, $<, $[, $], $W, and $Z may not have an index");
   }
 
   @Test public void nameFormatCanBeIndexed() {
     CodeBlock block = CodeBlock.builder().add("$1N", "taco").build();
-    assertThat(block.toString()).isEqualTo("taco");
+    assertThat(block).hasToString("taco");
   }
 
   @Test public void literalFormatCanBeIndexed() {
     CodeBlock block = CodeBlock.builder().add("$1L", "taco").build();
-    assertThat(block.toString()).isEqualTo("taco");
+    assertThat(block).hasToString("taco");
   }
 
   @Test public void stringFormatCanBeIndexed() {
     CodeBlock block = CodeBlock.builder().add("$1S", "taco").build();
-    assertThat(block.toString()).isEqualTo("\"taco\"");
+    assertThat(block).hasToString("\"taco\"");
   }
 
   @Test public void typeFormatCanBeIndexed() {
     CodeBlock block = CodeBlock.builder().add("$1T", String.class).build();
-    assertThat(block.toString()).isEqualTo("java.lang.String");
+    assertThat(block).hasToString("java.lang.String");
   }
 
   @Test public void simpleNamedArgument() {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("text", "taco");
     CodeBlock block = CodeBlock.builder().addNamed("$text:S", map).build();
-    assertThat(block.toString()).isEqualTo("\"taco\"");
+    assertThat(block).hasToString("\"taco\"");
   }
 
   @Test public void repeatedNamedArgument() {
@@ -135,7 +107,7 @@ public final class CodeBlockTest {
     CodeBlock block = CodeBlock.builder()
         .addNamed("\"I like \" + $text:S + \". Do you like \" + $text:S + \"?\"", map)
         .build();
-    assertThat(block.toString()).isEqualTo(
+    assertThat(block).hasToString(
         "\"I like \" + \"tacos\" + \". Do you like \" + \"tacos\" + \"?\"");
   }
 
@@ -144,28 +116,22 @@ public final class CodeBlockTest {
     map.put("text", "tacos");
     CodeBlock block = CodeBlock.builder()
         .addNamed("$>\n$text:L for $$3.50", map).build();
-    assertThat(block.toString()).isEqualTo("\n  tacos for $3.50");
+    assertThat(block).hasToString("\n  tacos for $3.50");
   }
 
   @Test public void missingNamedArgument() {
-    try {
-      Map<String, Object> map = new LinkedHashMap<>();
-      CodeBlock.builder().addNamed("$text:S", map).build();
-      fail();
-    } catch(IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("Missing named argument for $text");
-    }
+    Map<String, Object> map = new LinkedHashMap<>();
+    assertThatThrownBy(() -> CodeBlock.builder().addNamed("$text:S", map).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Missing named argument for $text");
   }
 
   @Test public void lowerCaseNamed() {
-    try {
-      Map<String, Object> map = new LinkedHashMap<>();
-      map.put("Text", "tacos");
-      CodeBlock block = CodeBlock.builder().addNamed("$Text:S", map).build();
-      fail();
-    } catch(IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("argument 'Text' must start with a lowercase character");
-    }
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("Text", "tacos");
+    assertThatThrownBy(() -> CodeBlock.builder().addNamed("$Text:S", map).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("argument 'Text' must start with a lowercase character");
   }
 
   @Test public void multipleNamedArguments() {
@@ -177,7 +143,7 @@ public final class CodeBlockTest {
         .addNamed("$pipe:T.out.println(\"Let's eat some $text:L\");", map)
         .build();
 
-    assertThat(block.toString()).isEqualTo(
+    assertThat(block).hasToString(
         "java.lang.System.out.println(\"Let's eat some tacos\");");
   }
 
@@ -185,119 +151,86 @@ public final class CodeBlockTest {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("clazz", Integer.class);
     CodeBlock block = CodeBlock.builder().addNamed("$clazz:T\n", map).build();
-    assertThat(block.toString()).isEqualTo("java.lang.Integer\n");
+    assertThat(block).hasToString("java.lang.Integer\n");
   }
 
   @Test public void danglingNamed() {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("clazz", Integer.class);
-    try {
-      CodeBlock.builder().addNamed("$clazz:T$", map).build();
-      fail();
-    } catch(IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("dangling $ at end");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().addNamed("$clazz:T$", map).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("dangling $ at end");
   }
 
   @Test public void indexTooHigh() {
-    try {
-      CodeBlock.builder().add("$2T", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("index 2 for '$2T' not in range (received 1 arguments)");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$2T", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("index 2 for '$2T' not in range (received 1 arguments)");
   }
 
   @Test public void indexIsZero() {
-    try {
-      CodeBlock.builder().add("$0T", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("index 0 for '$0T' not in range (received 1 arguments)");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$0T", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("index 0 for '$0T' not in range (received 1 arguments)");
   }
 
   @Test public void indexIsNegative() {
-    try {
-      CodeBlock.builder().add("$-1T", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("invalid format string: '$-1T'");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$-1T", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("invalid format string: '$-1T'");
   }
 
   @Test public void indexWithoutFormatType() {
-    try {
-      CodeBlock.builder().add("$1", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("dangling format characters in '$1'");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("dangling format characters in '$1'");
   }
 
   @Test public void indexWithoutFormatTypeNotAtStringEnd() {
-    try {
-      CodeBlock.builder().add("$1 taco", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("invalid format string: '$1 taco'");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1 taco", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("invalid format string: '$1 taco'");
   }
 
   @Test public void indexButNoArguments() {
-    try {
-      CodeBlock.builder().add("$1T").build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("index 1 for '$1T' not in range (received 0 arguments)");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$1T").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("index 1 for '$1T' not in range (received 0 arguments)");
   }
 
   @Test public void formatIndicatorAlone() {
-    try {
-      CodeBlock.builder().add("$", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("dangling format characters in '$'");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("dangling format characters in '$'");
   }
 
   @Test public void formatIndicatorWithoutIndexOrFormatType() {
-    try {
-      CodeBlock.builder().add("$ tacoString", String.class).build();
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("invalid format string: '$ tacoString'");
-    }
+    assertThatThrownBy(() -> CodeBlock.builder().add("$ tacoString", String.class).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("invalid format string: '$ tacoString'");
   }
 
   @Test public void sameIndexCanBeUsedWithDifferentFormats() {
     CodeBlock block = CodeBlock.builder()
         .add("$1T.out.println($1S)", ClassName.get(System.class))
         .build();
-    assertThat(block.toString()).isEqualTo("java.lang.System.out.println(\"java.lang.System\")");
+    assertThat(block).hasToString("java.lang.System.out.println(\"java.lang.System\")");
   }
 
   @Test public void tooManyStatementEnters() {
     CodeBlock codeBlock = CodeBlock.builder().add("$[$[").build();
-    try {
-      // We can't report this error until rendering type because code blocks might be composed.
-      codeBlock.toString();
-      fail();
-    } catch (IllegalStateException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("statement enter $[ followed by statement enter $[");
-    }
+    // We can't report this error until rendering type because code blocks might be composed.
+    assertThatThrownBy(codeBlock::toString)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("statement enter $[ followed by statement enter $[");
   }
 
   @Test public void statementExitWithoutStatementEnter() {
     CodeBlock codeBlock = CodeBlock.builder().add("$]").build();
-    try {
-      // We can't report this error until rendering type because code blocks might be composed.
-      codeBlock.toString();
-      fail();
-    } catch (IllegalStateException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("statement exit $] has no matching statement enter $[");
-    }
+    // We can't report this error until rendering type because code blocks might be composed.
+    assertThatThrownBy(codeBlock::toString)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("statement exit $] has no matching statement enter $[");
   }
 
   @Test public void join() {
@@ -307,7 +240,7 @@ public final class CodeBlockTest {
     codeBlocks.add(CodeBlock.of("need tacos"));
 
     CodeBlock joined = CodeBlock.join(codeBlocks, " || ");
-    assertThat(joined.toString()).isEqualTo("\"hello\" || world.World || need tacos");
+    assertThat(joined).hasToString("\"hello\" || world.World || need tacos");
   }
 
   @Test public void joining() {
@@ -317,7 +250,7 @@ public final class CodeBlockTest {
     codeBlocks.add(CodeBlock.of("need tacos"));
 
     CodeBlock joined = codeBlocks.stream().collect(CodeBlock.joining(" || "));
-    assertThat(joined.toString()).isEqualTo("\"hello\" || world.World || need tacos");
+    assertThat(joined).hasToString("\"hello\" || world.World || need tacos");
   }
 
   @Test public void joiningSingle() {
@@ -325,7 +258,7 @@ public final class CodeBlockTest {
     codeBlocks.add(CodeBlock.of("$S", "hello"));
 
     CodeBlock joined = codeBlocks.stream().collect(CodeBlock.joining(" || "));
-    assertThat(joined.toString()).isEqualTo("\"hello\"");
+    assertThat(joined).hasToString("\"hello\"");
   }
 
   @Test public void joiningWithPrefixAndSuffix() {
@@ -335,7 +268,7 @@ public final class CodeBlockTest {
     codeBlocks.add(CodeBlock.of("need tacos"));
 
     CodeBlock joined = codeBlocks.stream().collect(CodeBlock.joining(" || ", "start {", "} end"));
-    assertThat(joined.toString()).isEqualTo("start {\"hello\" || world.World || need tacos} end");
+    assertThat(joined).hasToString("start {\"hello\" || world.World || need tacos} end");
   }
 
   @Test public void clear() {
@@ -344,6 +277,6 @@ public final class CodeBlockTest {
         .clear()
         .build();
 
-    assertThat(block.toString()).isEmpty();
+    assertThat(block).hasToString("");
   }
 }

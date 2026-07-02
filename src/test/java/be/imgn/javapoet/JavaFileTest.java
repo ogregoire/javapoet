@@ -16,7 +16,6 @@
 package be.imgn.javapoet;
 
 import java.io.File;
-import com.google.testing.compile.CompilationRule;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -26,21 +25,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import javax.lang.model.util.Elements;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
-import static com.google.common.truth.Truth.assertThat;
+import static org.assertj.core.api.Assertions.*;
 
-@RunWith(JUnit4.class)
+@ExtendWith(CompilationExtension.class)
 public final class JavaFileTest {
 
-  @Rule public final CompilationRule compilation = new CompilationRule();
-
-  private TypeElement getElement(Class<?> clazz) {
-    return compilation.getElements().getTypeElement(clazz.getCanonicalName());
+  private TypeElement getElement(Elements elements, Class<?> clazz) {
+    return elements.getTypeElement(clazz.getCanonicalName());
   }
 
   @Test public void importStaticReadmeExample() {
@@ -66,7 +62,7 @@ public final class JavaFileTest {
         .addStaticImport(namedBoards, "*")
         .addStaticImport(Collections.class, "*")
         .build();
-    assertThat(example.toString()).isEqualTo(""
+    assertThat(example).hasToString(""
         + "package com.example.helloworld;\n"
         + "\n"
         + "import static com.mattel.Hoverboard.Boards.*;\n"
@@ -129,7 +125,7 @@ public final class JavaFileTest {
         .addStaticImport(System.class, "*")
         .addStaticImport(Thread.State.class, "valueOf")
         .build();
-    assertThat(source.toString()).isEqualTo(""
+    assertThat(source).hasToString(""
         + "package com.squareup.tacos;\n"
         + "\n"
         + "import static java.lang.System.*;\n"
@@ -150,7 +146,7 @@ public final class JavaFileTest {
         + "}\n");
   }
 
-  @Ignore("addStaticImport doesn't support members with $L")
+  @Disabled("addStaticImport doesn't support members with $L")
   @Test public void importStaticDynamic() {
     JavaFile source = JavaFile.builder("com.squareup.tacos",
         TypeSpec.classBuilder("Taco")
@@ -160,7 +156,7 @@ public final class JavaFileTest {
             .build())
         .addStaticImport(System.class, "out")
         .build();
-    assertThat(source.toString()).isEqualTo(""
+    assertThat(source).hasToString(""
         + "package com.squareup.tacos;\n"
         + "\n"
         + "import static java.lang.System.out;\n"
@@ -174,7 +170,7 @@ public final class JavaFileTest {
 
   @Test public void importStaticNone() {
     assertThat(JavaFile.builder("readme", importStaticTypeSpec("Util"))
-        .build().toString()).isEqualTo(""
+        .build()).hasToString(""
         + "package readme;\n"
         + "\n"
         + "import java.lang.System;\n"
@@ -191,7 +187,7 @@ public final class JavaFileTest {
   @Test public void importStaticOnce() {
     assertThat(JavaFile.builder("readme", importStaticTypeSpec("Util"))
         .addStaticImport(TimeUnit.SECONDS)
-        .build().toString()).isEqualTo(""
+        .build()).hasToString(""
         + "package readme;\n"
         + "\n"
         + "import static java.util.concurrent.TimeUnit.SECONDS;\n"
@@ -211,7 +207,7 @@ public final class JavaFileTest {
     assertThat(JavaFile.builder("readme", importStaticTypeSpec("Util"))
         .addStaticImport(TimeUnit.SECONDS)
         .addStaticImport(TimeUnit.MINUTES)
-        .build().toString()).isEqualTo(""
+        .build()).hasToString(""
             + "package readme;\n"
             + "\n"
             + "import static java.util.concurrent.TimeUnit.MINUTES;\n"
@@ -231,7 +227,7 @@ public final class JavaFileTest {
     assertThat(JavaFile.builder("readme", importStaticTypeSpec("Util"))
         .addStaticImport(TimeUnit.class, "*")
         .addStaticImport(System.class, "*")
-        .build().toString()).isEqualTo(""
+        .build()).hasToString(""
             + "package readme;\n"
             + "\n"
             + "import static java.lang.System.*;\n"
@@ -788,7 +784,7 @@ public final class JavaFileTest {
         + "}\n");
   }
 
-  @Test public void avoidClashesWithNestedClasses_viaTypeElement() {
+  @Test public void avoidClashesWithNestedClasses_viaTypeElement(Elements elements) {
     String source = JavaFile.builder("com.squareup.tacos",
         TypeSpec.classBuilder("Taco")
             // These two should get qualified
@@ -798,7 +794,7 @@ public final class JavaFileTest {
             .addField(ClassName.get("other", "NestedTypeC"), "nestedC")
             // This one shouldn't since we only look at nested types
             .addField(ClassName.get("other", "Foo"), "foo")
-            .avoidClashesWithNestedClasses(getElement(Foo.class))
+            .avoidClashesWithNestedClasses(getElement(elements, Foo.class))
             .build())
         .build()
         .toString();
@@ -910,9 +906,9 @@ public final class JavaFileTest {
   }
 
   @Test
-  public void avoidClashes_parentChild_superclass_typeMirror() {
+  public void avoidClashes_parentChild_superclass_typeMirror(Elements elements) {
     String source = JavaFile.builder("be.imgn.javapoet",
-        childTypeBuilder().superclass(getElement(Parent.class).asType()).build())
+        childTypeBuilder().superclass(getElement(elements, Parent.class).asType()).build())
         .build()
         .toString();
     assertThat(source).isEqualTo("package be.imgn.javapoet;\n"
@@ -953,9 +949,10 @@ public final class JavaFileTest {
   }
 
   @Test
-  public void avoidClashes_parentChild_superinterface_typeMirror() {
+  public void avoidClashes_parentChild_superinterface_typeMirror(Elements elements) {
     String source = JavaFile.builder("be.imgn.javapoet",
-        childTypeBuilder().addSuperinterface(getElement(ParentInterface.class).asType()).build())
+        childTypeBuilder()
+            .addSuperinterface(getElement(elements, ParentInterface.class).asType()).build())
         .build()
         .toString();
     assertThat(source).isEqualTo("package be.imgn.javapoet;\n"

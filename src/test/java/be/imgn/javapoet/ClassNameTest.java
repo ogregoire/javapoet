@@ -15,25 +15,18 @@
  */
 package be.imgn.javapoet;
 
-import com.google.testing.compile.CompilationRule;
 import java.util.Map;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
-@RunWith(JUnit4.class)
+@ExtendWith(CompilationExtension.class)
 public final class ClassNameTest {
-  @Rule public CompilationRule compilationRule = new CompilationRule();
-
   @Test public void bestGuessForString_simpleClass() {
     assertThat(ClassName.bestGuess(String.class.getName()))
         .isEqualTo(ClassName.get("java.lang", "String"));
@@ -42,8 +35,8 @@ public final class ClassNameTest {
   @Test public void bestGuessNonAscii() {
     ClassName className = ClassName.bestGuess(
         "com.\ud835\udc1andro\ud835\udc22d.\ud835\udc00ctiv\ud835\udc22ty");
-    assertEquals("com.\ud835\udc1andro\ud835\udc22d", className.packageName());
-    assertEquals("\ud835\udc00ctiv\ud835\udc22ty", className.simpleName());
+    assertThat(className.packageName()).isEqualTo("com.\ud835\udc1andro\ud835\udc22d");
+    assertThat(className.simpleName()).isEqualTo("\ud835\udc00ctiv\ud835\udc22ty");
   }
 
   static class OuterClass {
@@ -83,11 +76,8 @@ public final class ClassNameTest {
   }
 
   private void assertBestGuessThrows(String s) {
-    try {
-      ClassName.bestGuess(s);
-      fail();
-    } catch (IllegalArgumentException expected) {
-    }
+    assertThatThrownBy(() -> ClassName.bestGuess(s))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test public void createNestedClass() {
@@ -102,31 +92,29 @@ public final class ClassNameTest {
     static class $Inner {}
   }
 
-  @Test public void classNameFromTypeElement() {
-    Elements elements = compilationRule.getElements();
+  @Test public void classNameFromTypeElement(Elements elements) {
     TypeElement object = elements.getTypeElement(Object.class.getCanonicalName());
-    assertThat(ClassName.get(object).toString()).isEqualTo("java.lang.Object");
+    assertThat(ClassName.get(object)).hasToString("java.lang.Object");
     TypeElement outer = elements.getTypeElement($Outer.class.getCanonicalName());
-    assertThat(ClassName.get(outer).toString()).isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer");
+    assertThat(ClassName.get(outer)).hasToString("be.imgn.javapoet.ClassNameTest.$Outer");
     TypeElement inner = elements.getTypeElement($Outer.$Inner.class.getCanonicalName());
-    assertThat(ClassName.get(inner).toString()).isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
+    assertThat(ClassName.get(inner)).hasToString("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
   }
 
   /**
    * Buck builds with "source-based ABI generation" and those builds don't support
    * {@link TypeElement#getKind()}. Test to confirm that we don't use that API.
    */
-  @Test public void classNameFromTypeElementDoesntUseGetKind() {
-    Elements elements = compilationRule.getElements();
+  @Test public void classNameFromTypeElementDoesntUseGetKind(Elements elements) {
     TypeElement object = elements.getTypeElement(Object.class.getCanonicalName());
-    assertThat(ClassName.get(preventGetKind(object)).toString())
-        .isEqualTo("java.lang.Object");
+    assertThat(ClassName.get(preventGetKind(object)))
+        .hasToString("java.lang.Object");
     TypeElement outer = elements.getTypeElement($Outer.class.getCanonicalName());
-    assertThat(ClassName.get(preventGetKind(outer)).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer");
+    assertThat(ClassName.get(preventGetKind(outer)))
+        .hasToString("be.imgn.javapoet.ClassNameTest.$Outer");
     TypeElement inner = elements.getTypeElement($Outer.$Inner.class.getCanonicalName());
-    assertThat(ClassName.get(preventGetKind(inner)).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
+    assertThat(ClassName.get(preventGetKind(inner)))
+        .hasToString("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
   }
 
   /** Returns a new instance like {@code object} that throws on {@code getKind()}. */
@@ -143,18 +131,18 @@ public final class ClassNameTest {
   }
 
   @Test public void classNameFromClass() {
-    assertThat(ClassName.get(Object.class).toString())
-        .isEqualTo("java.lang.Object");
-    assertThat(ClassName.get(OuterClass.InnerClass.class).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest.OuterClass.InnerClass");
-    assertThat((ClassName.get(new Object() {}.getClass())).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest$1");
-    assertThat((ClassName.get(new Object() { Object inner = new Object() {}; }.inner.getClass())).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest$2$1");
-    assertThat((ClassName.get($Outer.class)).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer");
-    assertThat((ClassName.get($Outer.$Inner.class)).toString())
-        .isEqualTo("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
+    assertThat(ClassName.get(Object.class))
+        .hasToString("java.lang.Object");
+    assertThat(ClassName.get(OuterClass.InnerClass.class))
+        .hasToString("be.imgn.javapoet.ClassNameTest.OuterClass.InnerClass");
+    assertThat(ClassName.get(new Object() {}.getClass()))
+        .hasToString("be.imgn.javapoet.ClassNameTest$1");
+    assertThat(ClassName.get(new Object() { Object inner = new Object() {}; }.inner.getClass()))
+        .hasToString("be.imgn.javapoet.ClassNameTest$2$1");
+    assertThat(ClassName.get($Outer.class))
+        .hasToString("be.imgn.javapoet.ClassNameTest.$Outer");
+    assertThat(ClassName.get($Outer.$Inner.class))
+        .hasToString("be.imgn.javapoet.ClassNameTest.$Outer.$Inner");
   }
 
   @Test public void peerClass() {
@@ -167,40 +155,37 @@ public final class ClassNameTest {
   }
 
   @Test public void fromClassRejectionTypes() {
-    try {
-      ClassName.get(int.class);
-      fail();
-    } catch (IllegalArgumentException ignored) {
-    }
-    try {
-      ClassName.get(void.class);
-      fail();
-    } catch (IllegalArgumentException ignored) {
-    }
-    try {
-      ClassName.get(Object[].class);
-      fail();
-    } catch (IllegalArgumentException ignored) {
-    }
+    assertThatThrownBy(() -> ClassName.get(int.class))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ClassName.get(void.class))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ClassName.get(Object[].class))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   public void reflectionName() {
-    assertEquals("java.lang.Object", TypeName.OBJECT.reflectionName());
-    assertEquals("java.lang.Thread$State", ClassName.get(Thread.State.class).reflectionName());
-    assertEquals("java.util.Map$Entry", ClassName.get(Map.Entry.class).reflectionName());
-    assertEquals("Foo", ClassName.get("", "Foo").reflectionName());
-    assertEquals("Foo$Bar$Baz", ClassName.get("", "Foo", "Bar", "Baz").reflectionName());
-    assertEquals("a.b.c.Foo$Bar$Baz", ClassName.get("a.b.c", "Foo", "Bar", "Baz").reflectionName());
+    assertThat(TypeName.OBJECT.reflectionName()).isEqualTo("java.lang.Object");
+    assertThat(ClassName.get(Thread.State.class).reflectionName())
+        .isEqualTo("java.lang.Thread$State");
+    assertThat(ClassName.get(Map.Entry.class).reflectionName()).isEqualTo("java.util.Map$Entry");
+    assertThat(ClassName.get("", "Foo").reflectionName()).isEqualTo("Foo");
+    assertThat(ClassName.get("", "Foo", "Bar", "Baz").reflectionName())
+        .isEqualTo("Foo$Bar$Baz");
+    assertThat(ClassName.get("a.b.c", "Foo", "Bar", "Baz").reflectionName())
+        .isEqualTo("a.b.c.Foo$Bar$Baz");
   }
 
   @Test
   public void canonicalName() {
-    assertEquals("java.lang.Object", TypeName.OBJECT.canonicalName());
-    assertEquals("java.lang.Thread.State", ClassName.get(Thread.State.class).canonicalName());
-    assertEquals("java.util.Map.Entry", ClassName.get(Map.Entry.class).canonicalName());
-    assertEquals("Foo", ClassName.get("", "Foo").canonicalName());
-    assertEquals("Foo.Bar.Baz", ClassName.get("", "Foo", "Bar", "Baz").canonicalName());
-    assertEquals("a.b.c.Foo.Bar.Baz", ClassName.get("a.b.c", "Foo", "Bar", "Baz").canonicalName());
+    assertThat(TypeName.OBJECT.canonicalName()).isEqualTo("java.lang.Object");
+    assertThat(ClassName.get(Thread.State.class).canonicalName())
+        .isEqualTo("java.lang.Thread.State");
+    assertThat(ClassName.get(Map.Entry.class).canonicalName()).isEqualTo("java.util.Map.Entry");
+    assertThat(ClassName.get("", "Foo").canonicalName()).isEqualTo("Foo");
+    assertThat(ClassName.get("", "Foo", "Bar", "Baz").canonicalName())
+        .isEqualTo("Foo.Bar.Baz");
+    assertThat(ClassName.get("a.b.c", "Foo", "Bar", "Baz").canonicalName())
+        .isEqualTo("a.b.c.Foo.Bar.Baz");
   }
 }

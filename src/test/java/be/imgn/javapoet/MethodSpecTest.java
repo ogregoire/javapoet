@@ -15,8 +15,6 @@
  */
 package be.imgn.javapoet;
 
-import com.google.testing.compile.Compilation;
-import com.google.testing.compile.CompilationRule;
 import java.io.Closeable;
 import java.io.IOException;
 import java.lang.annotation.ElementType;
@@ -35,68 +33,47 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-
-import static com.google.common.collect.Iterables.getOnlyElement;
-import static com.google.common.truth.Truth.assertThat;
-import static com.google.testing.compile.CompilationSubject.assertThat;
-import static com.google.testing.compile.Compiler.javac;
 import static be.imgn.javapoet.TestUtil.findFirst;
 import static javax.lang.model.util.ElementFilter.methodsIn;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.*;
 
+@ExtendWith(CompilationExtension.class)
 public final class MethodSpecTest {
-  @Rule public final CompilationRule compilation = new CompilationRule();
 
-  private Elements elements;
-  private Types types;
-
-  @Before public void setUp() {
-    elements = compilation.getElements();
-    types = compilation.getTypes();
-  }
-
-  private TypeElement getElement(Class<?> clazz) {
+  private TypeElement getElement(Elements elements, Class<?> clazz) {
     return elements.getTypeElement(clazz.getCanonicalName());
   }
 
+  private static <T> T getOnlyElement(java.util.List<T> list) {
+    if (list.size() != 1) throw new IllegalArgumentException("expected one element: " + list);
+    return list.get(0);
+  }
+
   @Test public void nullAnnotationsAddition() {
-    try {
-      MethodSpec.methodBuilder("doSomething").addAnnotations(null);
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("annotationSpecs == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder("doSomething").addAnnotations(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("annotationSpecs == null");
   }
 
   @Test public void nullTypeVariablesAddition() {
-    try {
-      MethodSpec.methodBuilder("doSomething").addTypeVariables(null);
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("typeVariables == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder("doSomething").addTypeVariables(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("typeVariables == null");
   }
 
   @Test public void nullParametersAddition() {
-    try {
-      MethodSpec.methodBuilder("doSomething").addParameters(null);
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("parameterSpecs == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder("doSomething").addParameters(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("parameterSpecs == null");
   }
 
   @Test public void nullExceptionsAddition() {
-    try {
-      MethodSpec.methodBuilder("doSomething").addExceptions(null);
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("exceptions == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder("doSomething").addExceptions(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("exceptions == null");
   }
 
   @Target(ElementType.PARAMETER)
@@ -145,11 +122,11 @@ public final class MethodSpecTest {
     }
   }
 
-  @Test public void overrideEverything() {
-    TypeElement classElement = getElement(Everything.class);
+  @Test public void overrideEverything(Elements elements) {
+    TypeElement classElement = getElement(elements, Everything.class);
     ExecutableElement methodElement = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     MethodSpec method = MethodSpec.overriding(methodElement).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "protected <T extends java.lang.Runnable & java.io.Closeable> java.lang.Runnable "
         + "everything(\n"
@@ -158,98 +135,87 @@ public final class MethodSpecTest {
         + "}\n");
   }
 
-  @Test public void overrideGenerics() {
-    TypeElement classElement = getElement(Generics.class);
+  @Test public void overrideGenerics(Elements elements) {
+    TypeElement classElement = getElement(elements, Generics.class);
     ExecutableElement methodElement = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     MethodSpec method = MethodSpec.overriding(methodElement)
         .addStatement("return null")
         .build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "<T, R, V extends java.lang.Throwable> T run(R param) throws V {\n"
         + "  return null;\n"
         + "}\n");
   }
 
-  @Test public void overrideDoesNotCopyOverrideAnnotation() {
-    TypeElement classElement = getElement(HasAnnotation.class);
+  @Test public void overrideDoesNotCopyOverrideAnnotation(Elements elements) {
+    TypeElement classElement = getElement(elements, HasAnnotation.class);
     ExecutableElement exec = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     MethodSpec method = MethodSpec.overriding(exec).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "public java.lang.String toString() {\n"
         + "}\n");
   }
 
-  @Test public void overrideDoesNotCopyDefaultModifier() {
-    TypeElement classElement = getElement(ExtendsIterableWithDefaultMethods.class);
+  @Test public void overrideDoesNotCopyDefaultModifier(Elements elements, Types types) {
+    TypeElement classElement = getElement(elements, ExtendsIterableWithDefaultMethods.class);
     DeclaredType classType = (DeclaredType) classElement.asType();
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
     ExecutableElement exec = findFirst(methods, "spliterator");
     MethodSpec method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "public java.util.Spliterator<java.lang.Object> spliterator() {\n"
         + "}\n");
   }
 
-  @Test public void overrideExtendsOthersWorksWithActualTypeParameters() {
-    TypeElement classElement = getElement(ExtendsOthers.class);
+  @Test public void overrideExtendsOthersWorksWithActualTypeParameters(Elements elements,
+      Types types) {
+    TypeElement classElement = getElement(elements, ExtendsOthers.class);
     DeclaredType classType = (DeclaredType) classElement.asType();
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
     ExecutableElement exec = findFirst(methods, "call");
     MethodSpec method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "public java.lang.Integer call() throws java.lang.Exception {\n"
         + "}\n");
     exec = findFirst(methods, "compareTo");
     method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "public int compareTo(" + ExtendsOthers.class.getCanonicalName() + " arg0) {\n"
         + "}\n");
     exec = findFirst(methods, "fail");
     method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method.toString()).isEqualTo(""
+    assertThat(method).hasToString(""
         + "@java.lang.Override\n"
         + "public void fail() throws java.lang.IllegalStateException {\n"
         + "}\n");
   }
 
-  @Test public void overrideFinalClassMethod() {
-    TypeElement classElement = getElement(FinalClass.class);
+  @Test public void overrideFinalClassMethod(Elements elements) {
+    TypeElement classElement = getElement(elements, FinalClass.class);
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
-    try {
-      MethodSpec.overriding(findFirst(methods, "method"));
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo(
-          "Cannot override method on final class be.imgn.javapoet.MethodSpecTest.FinalClass");
-    }
+    assertThatThrownBy(() -> MethodSpec.overriding(findFirst(methods, "method")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "Cannot override method on final class be.imgn.javapoet.MethodSpecTest.FinalClass");
   }
 
-  @Test public void overrideInvalidModifiers() {
-    TypeElement classElement = getElement(InvalidOverrideMethods.class);
+  @Test public void overrideInvalidModifiers(Elements elements) {
+    TypeElement classElement = getElement(elements, InvalidOverrideMethods.class);
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
-    try {
-      MethodSpec.overriding(findFirst(methods, "finalMethod"));
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("cannot override method with modifiers: [final]");
-    }
-    try {
-      MethodSpec.overriding(findFirst(methods, "privateMethod"));
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("cannot override method with modifiers: [private]");
-    }
-    try {
-      MethodSpec.overriding(findFirst(methods, "staticMethod"));
-      fail();
-    } catch (IllegalArgumentException expected) {
-      assertThat(expected).hasMessageThat().isEqualTo("cannot override method with modifiers: [static]");
-    }
+    assertThatThrownBy(() -> MethodSpec.overriding(findFirst(methods, "finalMethod")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("cannot override method with modifiers: [final]");
+    assertThatThrownBy(() -> MethodSpec.overriding(findFirst(methods, "privateMethod")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("cannot override method with modifiers: [private]");
+    assertThatThrownBy(() -> MethodSpec.overriding(findFirst(methods, "staticMethod")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("cannot override method with modifiers: [static]");
   }
 
   abstract static class AbstractClassWithPrivateAnnotation {
@@ -259,34 +225,31 @@ public final class MethodSpecTest {
     abstract void foo(@PrivateAnnotation final String bar);
   }
 
-  @Test public void overrideDoesNotCopyParameterAnnotations() {
-    TypeElement abstractTypeElement = getElement(AbstractClassWithPrivateAnnotation.class);
-    ExecutableElement fooElement = ElementFilter.methodsIn(abstractTypeElement.getEnclosedElements()).get(0);
+  @Test public void overrideDoesNotCopyParameterAnnotations(Elements elements) {
+    TypeElement abstractTypeElement = getElement(elements, AbstractClassWithPrivateAnnotation.class);
+    ExecutableElement fooElement =
+        ElementFilter.methodsIn(abstractTypeElement.getEnclosedElements()).get(0);
     ClassName implClassName = ClassName.get("be.imgn.javapoet", "Impl");
     TypeSpec type = TypeSpec.classBuilder(implClassName)
             .superclass(abstractTypeElement.asType())
             .addMethod(MethodSpec.overriding(fooElement).build())
             .build();
     JavaFileObject jfo = JavaFile.builder(implClassName.packageName, type).build().toJavaFileObject();
-    Compilation compilation = javac().compile(jfo);
-    assertThat(compilation).succeeded();
+    assertThat(TestCompiler.compiles(jfo)).isTrue();
   }
 
-  @Test public void equalsAndHashCode() {
+  @Test public void equalsAndHashCode(Elements elements) {
     MethodSpec a = MethodSpec.constructorBuilder().build();
     MethodSpec b = MethodSpec.constructorBuilder().build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
     a = MethodSpec.methodBuilder("taco").build();
     b = MethodSpec.methodBuilder("taco").build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    TypeElement classElement = getElement(Everything.class);
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
+    TypeElement classElement = getElement(elements, Everything.class);
     ExecutableElement methodElement = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     a = MethodSpec.overriding(methodElement).build();
     b = MethodSpec.overriding(methodElement).build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
   }
 
   @Test public void withoutParameterJavaDoc() {
@@ -295,7 +258,7 @@ public final class MethodSpecTest {
         .addParameter(TypeName.DOUBLE, "money")
         .addJavadoc("Gets the best Taco\n")
         .build();
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "/**\n"
         + " * Gets the best Taco\n"
         + " */\n"
@@ -313,7 +276,7 @@ public final class MethodSpecTest {
             .build())
         .addJavadoc("Gets the best Taco money can buy.\n")
         .build();
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "/**\n"
         + " * Gets the best Taco money can buy.\n"
         + " *\n"
@@ -333,7 +296,7 @@ public final class MethodSpecTest {
             .addJavadoc("the number of Tacos to buy.\n")
             .build())
         .build();
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "/**\n"
         + " * @param money the amount required to buy the taco.\n"
         + " * @param count the number of Tacos to buy.\n"
@@ -357,22 +320,15 @@ public final class MethodSpecTest {
   }
 
   @Test public void nullIsNotAValidMethodName() {
-    try {
-      MethodSpec.methodBuilder(null);
-      fail("NullPointerException expected");
-    } catch (NullPointerException e) {
-      assertThat(e.getMessage()).isEqualTo("name == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder(null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("name == null");
   }
 
   @Test public void addModifiersVarargsShouldNotBeNull() {
-    try {
-      MethodSpec.methodBuilder("taco")
-              .addModifiers((Modifier[]) null);
-      fail("NullPointerException expected");
-    } catch (NullPointerException e) {
-      assertThat(e.getMessage()).isEqualTo("modifiers == null");
-    }
+    assertThatThrownBy(() -> MethodSpec.methodBuilder("taco").addModifiers((Modifier[]) null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("modifiers == null");
   }
 
   @Test public void modifyMethodName() {
@@ -382,7 +338,7 @@ public final class MethodSpecTest {
         .setName("revisedMethod")
         .build();
 
-    assertThat(methodSpec.toString()).isEqualTo("" + "void revisedMethod() {\n" + "}\n");
+    assertThat(methodSpec).hasToString("" + "void revisedMethod() {\n" + "}\n");
   }
 
   @Test public void modifyAnnotations() {
@@ -399,7 +355,7 @@ public final class MethodSpecTest {
             .addModifiers(Modifier.PUBLIC, Modifier.STATIC);
 
     builder.modifiers.remove(1);
-    assertThat(builder.build().modifiers).containsExactly(Modifier.PUBLIC);
+    assertThat(builder.build().modifiers).containsExactlyInAnyOrder(Modifier.PUBLIC);
   }
 
   @Test public void modifyParameters() {
@@ -417,7 +373,7 @@ public final class MethodSpecTest {
             .addTypeVariable(TypeVariableName.get("V"));
 
     builder.typeVariables.remove(1);
-    assertThat(builder.build().typeVariables).containsExactly(t);
+    assertThat(builder.build().typeVariables).containsExactlyInAnyOrder(t);
   }
 
   @Test public void ensureTrailingNewline() {
@@ -425,7 +381,7 @@ public final class MethodSpecTest {
         .addCode("codeWithNoNewline();")
         .build();
 
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "void method() {\n"
         + "  codeWithNoNewline();\n"
         + "}\n");
@@ -437,7 +393,7 @@ public final class MethodSpecTest {
         .addCode("codeWithNoNewline();\n") // Have a newline already, so ensure we're not adding one
         .build();
 
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "void method() {\n"
         + "  codeWithNoNewline();\n"
         + "}\n");
@@ -454,7 +410,7 @@ public final class MethodSpecTest {
         .endControlFlow()
         .build();
 
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "void method() {\n"
         + "  if (valueField > 5) {\n"
         + "  } else if (valueField == 5) {\n"
@@ -473,7 +429,7 @@ public final class MethodSpecTest {
         .endControlFlow(named("while ($field:N > $threshold:L)", m))
         .build();
 
-    assertThat(methodSpec.toString()).isEqualTo(""
+    assertThat(methodSpec).hasToString(""
         + "void method() {\n" +
         "  do {\n" +
         "    valueField--;\n" +

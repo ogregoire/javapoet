@@ -17,8 +17,7 @@ package be.imgn.javapoet;
 
 import org.junit.jupiter.api.Test;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.*;
 
 import javax.lang.model.element.Modifier;
 
@@ -26,25 +25,16 @@ public class FieldSpecTest {
   @Test public void equalsAndHashCode() {
     FieldSpec a = FieldSpec.builder(int.class, "foo").build();
     FieldSpec b = FieldSpec.builder(int.class, "foo").build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    assertThat(a.toString()).isEqualTo(b.toString());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b).hasToString(b.toString());
     a = FieldSpec.builder(int.class, "FOO", Modifier.PUBLIC, Modifier.STATIC).build();
     b = FieldSpec.builder(int.class, "FOO", Modifier.PUBLIC, Modifier.STATIC).build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    assertThat(a.toString()).isEqualTo(b.toString());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b).hasToString(b.toString());
   }
 
   @Test public void nullAnnotationsAddition() {
-    try {
-      FieldSpec.builder(int.class, "foo").addAnnotations(null);
-      fail();
-    }
-    catch (IllegalArgumentException expected) {
-      assertThat(expected.getMessage())
-          .isEqualTo("annotationSpecs == null");
-    }
+    assertThatThrownBy(() -> FieldSpec.builder(int.class, "foo").addAnnotations(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("annotationSpecs == null");
   }
 
   @Test public void modifyAnnotations() {
@@ -61,6 +51,6 @@ public class FieldSpecTest {
           .addModifiers(Modifier.PUBLIC, Modifier.STATIC);
 
     builder.modifiers.remove(1);
-    assertThat(builder.build().modifiers).containsExactly(Modifier.PUBLIC);
+    assertThat(builder.build().modifiers).containsExactlyInAnyOrder(Modifier.PUBLIC);
   }
 }

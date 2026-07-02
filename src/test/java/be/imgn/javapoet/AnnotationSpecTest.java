@@ -15,7 +15,6 @@
  */
 package be.imgn.javapoet;
 
-import com.google.testing.compile.CompilationRule;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.Inherited;
 import java.lang.annotation.Retention;
@@ -23,12 +22,13 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.Arrays;
 
 import javax.lang.model.element.TypeElement;
-import org.junit.Rule;
-import org.junit.Test;
+import javax.lang.model.util.Elements;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.*;
 
+@ExtendWith(CompilationExtension.class)
 public final class AnnotationSpecTest {
 
   @Retention(RetentionPolicy.RUNTIME)
@@ -104,22 +104,18 @@ public final class AnnotationSpecTest {
     // empty
   }
 
-  @Rule public final CompilationRule compilation = new CompilationRule();
-
   @Test public void equalsAndHashCode() {
     AnnotationSpec a = AnnotationSpec.builder(AnnotationC.class).build();
     AnnotationSpec b = AnnotationSpec.builder(AnnotationC.class).build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
     a = AnnotationSpec.builder(AnnotationC.class).addMember("value", "$S", "123").build();
     b = AnnotationSpec.builder(AnnotationC.class).addMember("value", "$S", "123").build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
   }
 
-  @Test public void defaultAnnotation() {
+  @Test public void defaultAnnotation(Elements elements) {
     String name = IsAnnotated.class.getCanonicalName();
-    TypeElement element = compilation.getElements().getTypeElement(name);
+    TypeElement element = elements.getTypeElement(name);
     AnnotationSpec annotation = AnnotationSpec.get(element.getAnnotationMirrors().get(0));
 
     TypeSpec taco = TypeSpec.classBuilder("Taco")
@@ -154,14 +150,14 @@ public final class AnnotationSpecTest {
         + "}\n");
   }
 
-  @Test public void defaultAnnotationWithImport() {
+  @Test public void defaultAnnotationWithImport(Elements elements) {
     String name = IsAnnotated.class.getCanonicalName();
-    TypeElement element = compilation.getElements().getTypeElement(name);
+    TypeElement element = elements.getTypeElement(name);
     AnnotationSpec annotation = AnnotationSpec.get(element.getAnnotationMirrors().get(0));
     TypeSpec.Builder typeBuilder = TypeSpec.classBuilder(IsAnnotated.class.getSimpleName());
     typeBuilder.addAnnotation(annotation);
     JavaFile file = JavaFile.builder("be.imgn.javapoet", typeBuilder.build()).build();
-    assertThat(file.toString()).isEqualTo(
+    assertThat(file).hasToString(
         "package be.imgn.javapoet;\n"
             + "\n"
             + "import java.lang.Double;\n"
@@ -193,11 +189,11 @@ public final class AnnotationSpecTest {
   @Test public void emptyArray() {
     AnnotationSpec.Builder builder = AnnotationSpec.builder(HasDefaultsAnnotation.class);
     builder.addMember("n", "$L", "{}");
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation(" + "n = {}" + ")");
     builder.addMember("m", "$L", "{}");
-    assertThat(builder.build().toString())
-        .isEqualTo(
+    assertThat(builder.build())
+        .hasToString(
             "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
                 + "n = {}, m = {}"
                 + ")");
@@ -206,7 +202,7 @@ public final class AnnotationSpecTest {
   @Test public void dynamicArrayOfEnumConstants() {
     AnnotationSpec.Builder builder = AnnotationSpec.builder(HasDefaultsAnnotation.class);
     builder.addMember("n", "$T.$L", Breakfast.class, Breakfast.PANCAKES.name());
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
             + "n = be.imgn.javapoet.AnnotationSpecTest.Breakfast.PANCAKES"
             + ")");
@@ -214,7 +210,7 @@ public final class AnnotationSpecTest {
     // builder = AnnotationSpec.builder(HasDefaultsAnnotation.class);
     builder.addMember("n", "$T.$L", Breakfast.class, Breakfast.WAFFLES.name());
     builder.addMember("n", "$T.$L", Breakfast.class, Breakfast.PANCAKES.name());
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
             + "n = {"
             + "be.imgn.javapoet.AnnotationSpecTest.Breakfast.PANCAKES"
@@ -223,7 +219,7 @@ public final class AnnotationSpecTest {
             + "})");
 
     builder = builder.build().toBuilder(); // idempotent
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
             + "n = {"
             + "be.imgn.javapoet.AnnotationSpecTest.Breakfast.PANCAKES"
@@ -232,7 +228,7 @@ public final class AnnotationSpecTest {
             + "})");
 
     builder.addMember("n", "$T.$L", Breakfast.class, Breakfast.WAFFLES.name());
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
             + "n = {"
             + "be.imgn.javapoet.AnnotationSpecTest.Breakfast.PANCAKES"
@@ -242,13 +238,13 @@ public final class AnnotationSpecTest {
             + "})");
   }
 
-  @Test public void defaultAnnotationToBuilder() {
+  @Test public void defaultAnnotationToBuilder(Elements elements) {
     String name = IsAnnotated.class.getCanonicalName();
-    TypeElement element = compilation.getElements().getTypeElement(name);
+    TypeElement element = elements.getTypeElement(name);
     AnnotationSpec.Builder builder = AnnotationSpec.get(element.getAnnotationMirrors().get(0))
         .toBuilder();
     builder.addMember("m", "$L", 123);
-    assertThat(builder.build().toString()).isEqualTo(
+    assertThat(builder.build()).hasToString(
         "@be.imgn.javapoet.AnnotationSpecTest.HasDefaultsAnnotation("
             + "o = be.imgn.javapoet.AnnotationSpecTest.Breakfast.PANCAKES"
             + ", p = 1701"
@@ -355,22 +351,16 @@ public final class AnnotationSpecTest {
 
   @Test public void disallowsNullMemberName() {
     AnnotationSpec.Builder builder = AnnotationSpec.builder(HasDefaultsAnnotation.class);
-    try {
-      AnnotationSpec.Builder $L = builder.addMember(null, "$L", "");
-      fail($L.build().toString());
-    } catch (NullPointerException e) {
-      assertThat(e).hasMessageThat().isEqualTo("name == null");
-    }
+    assertThatThrownBy(() -> builder.addMember(null, "$L", "").build())
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("name == null");
   }
 
   @Test public void requiresValidMemberName() {
     AnnotationSpec.Builder builder = AnnotationSpec.builder(HasDefaultsAnnotation.class);
-    try {
-      AnnotationSpec.Builder $L = builder.addMember("@", "$L", "");
-      fail($L.build().toString());
-    } catch (IllegalArgumentException e) {
-      assertThat(e).hasMessageThat().isEqualTo("not a valid name: @");
-    }
+    assertThatThrownBy(() -> builder.addMember("@", "$L", "").build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("not a valid name: @");
   }
 
   @Test public void modifyMembers() {
@@ -380,7 +370,7 @@ public final class AnnotationSpecTest {
     builder.members.clear();
     builder.members.put("value", Arrays.asList(CodeBlock.of("$S", "Bar")));
 
-    assertThat(builder.build().toString()).isEqualTo("@java.lang.SuppressWarnings(\"Bar\")");
+    assertThat(builder.build()).hasToString("@java.lang.SuppressWarnings(\"Bar\")");
   }
 
   private String toString(TypeSpec typeSpec) {

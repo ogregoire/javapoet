@@ -24,8 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.*;
 
 public class TypeNameTest {
 
@@ -71,18 +70,19 @@ public class TypeNameTest {
     TypeName.get(recursiveEnum.getGenericParameterTypes()[0]);
 
     // Make sure the generic argument is present
-    assertThat(genericTypeName.toString()).contains("Enum");
+    assertThat(genericTypeName).asString().contains("Enum");
   }
 
   @Test public void innerClassInGenericType() throws Exception {
     Method genericStringInner = getClass().getDeclaredMethod("testGenericStringInner");
     TypeName.get(genericStringInner.getReturnType());
     TypeName genericTypeName = TypeName.get(genericStringInner.getGenericReturnType());
-    assertNotEquals(TypeName.get(genericStringInner.getGenericReturnType()),
-        TypeName.get(getClass().getDeclaredMethod("testGenericIntInner").getGenericReturnType()));
+    assertThat(TypeName.get(genericStringInner.getGenericReturnType()))
+        .isNotEqualTo(TypeName.get(
+            getClass().getDeclaredMethod("testGenericIntInner").getGenericReturnType()));
 
     // Make sure the generic argument is present
-    assertThat(genericTypeName.toString()).isEqualTo(
+    assertThat(genericTypeName).hasToString(
         TestGeneric.class.getCanonicalName() + "<java.lang.String>.Inner");
   }
 
@@ -90,11 +90,12 @@ public class TypeNameTest {
     Method genericStringInner = getClass().getDeclaredMethod("testGenericInnerLong");
     TypeName.get(genericStringInner.getReturnType());
     TypeName genericTypeName = TypeName.get(genericStringInner.getGenericReturnType());
-    assertNotEquals(TypeName.get(genericStringInner.getGenericReturnType()),
-        TypeName.get(getClass().getDeclaredMethod("testGenericInnerInt").getGenericReturnType()));
+    assertThat(TypeName.get(genericStringInner.getGenericReturnType()))
+        .isNotEqualTo(TypeName.get(
+            getClass().getDeclaredMethod("testGenericInnerInt").getGenericReturnType()));
 
     // Make sure the generic argument is present
-    assertThat(genericTypeName.toString()).isEqualTo(
+    assertThat(genericTypeName).hasToString(
         TestGeneric.class.getCanonicalName() + "<java.lang.Short>.InnerGeneric<java.lang.Long>");
   }
 
@@ -104,7 +105,7 @@ public class TypeNameTest {
     TypeName typeName = TypeName.get(staticInGeneric.getGenericReturnType());
 
     // Make sure there are no generic arguments
-    assertThat(typeName.toString()).isEqualTo(
+    assertThat(typeName).hasToString(
         TestGeneric.class.getCanonicalName() + ".NestedNonGeneric");
   }
 
@@ -139,8 +140,8 @@ public class TypeNameTest {
         ParameterizedTypeName.get(Object.class));
     assertEqualsHashCodeAndToString(ParameterizedTypeName.get(Set.class, UUID.class),
         ParameterizedTypeName.get(Set.class, UUID.class));
-    assertNotEquals(ClassName.get(List.class), ParameterizedTypeName.get(List.class,
-        String.class));
+    assertThat(ClassName.get(List.class))
+        .isNotEqualTo(ParameterizedTypeName.get(List.class, String.class));
   }
 
   @Test public void equalsAndHashCodeTypeVariableName() {
@@ -189,9 +190,10 @@ public class TypeNameTest {
   }
 
   private void assertEqualsHashCodeAndToString(TypeName a, TypeName b) {
-    assertEquals(a.toString(), b.toString());
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    assertFalse(a.equals(null));
+    assertThat(a)
+        .hasToString(b.toString())
+        .isEqualTo(b)
+        .hasSameHashCodeAs(b)
+        .isNotEqualTo(null);
   }
 }

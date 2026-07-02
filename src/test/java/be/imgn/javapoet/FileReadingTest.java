@@ -15,7 +15,6 @@
  */
 package be.imgn.javapoet;
 
-import com.google.common.io.ByteStreams;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
@@ -34,8 +33,8 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import static com.google.common.truth.Truth.assertThat;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.*;
 
 public class FileReadingTest {
 
@@ -74,8 +73,11 @@ public class FileReadingTest {
     JavaFile javaFile = JavaFile.builder("foo", TypeSpec.classBuilder("Test").build())
         .addFileComment("Pi\u00f1ata\u00a1")
         .build();
-    byte[] bytes = ByteStreams.toByteArray(javaFile.toJavaFileObject().openInputStream());
-    
+    byte[] bytes;
+    try (java.io.InputStream in = javaFile.toJavaFileObject().openInputStream()) {
+      bytes = in.readAllBytes();
+    }
+
     // JavaPoet always uses UTF-8.
     assertThat(bytes).isEqualTo(javaFile.toString().getBytes(UTF_8));
   }

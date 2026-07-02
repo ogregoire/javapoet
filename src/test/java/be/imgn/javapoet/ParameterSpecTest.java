@@ -15,49 +15,36 @@
  */
 package be.imgn.javapoet;
 
-import com.google.testing.compile.CompilationRule;
 import java.util.ArrayList;
 import java.util.List;
-import javax.annotation.Nullable;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.util.Elements;
-import org.junit.Before;
-import org.junit.Rule;
 import javax.lang.model.element.Modifier;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
-import static com.google.common.truth.Truth.assertThat;
 import static be.imgn.javapoet.TestUtil.findFirst;
 import static javax.lang.model.util.ElementFilter.fieldsIn;
 import static javax.lang.model.util.ElementFilter.methodsIn;
-import static org.junit.Assert.fail;
+import static org.assertj.core.api.Assertions.*;
 
+@ExtendWith(CompilationExtension.class)
 public class ParameterSpecTest {
-  @Rule public final CompilationRule compilation = new CompilationRule();
-
-  private Elements elements;
-
-  @Before public void setUp() {
-    elements = compilation.getElements();
-  }
-
-  private TypeElement getElement(Class<?> clazz) {
+  private TypeElement getElement(Elements elements, Class<?> clazz) {
     return elements.getTypeElement(clazz.getCanonicalName());
   }
 
   @Test public void equalsAndHashCode() {
     ParameterSpec a = ParameterSpec.builder(int.class, "foo").build();
     ParameterSpec b = ParameterSpec.builder(int.class, "foo").build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    assertThat(a.toString()).isEqualTo(b.toString());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b).hasToString(b.toString());
     a = ParameterSpec.builder(int.class, "i").addModifiers(Modifier.STATIC).build();
     b = ParameterSpec.builder(int.class, "i").addModifiers(Modifier.STATIC).build();
-    assertThat(a.equals(b)).isTrue();
-    assertThat(a.hashCode()).isEqualTo(b.hashCode());
-    assertThat(a.toString()).isEqualTo(b.toString());
+    assertThat(a).isEqualTo(b).hasSameHashCodeAs(b).hasToString(b.toString());
   }
 
   @Test public void receiverParameterInstanceMethod() {
@@ -71,39 +58,31 @@ public class ParameterSpecTest {
   }
 
   @Test public void keywordName() {
-    try {
-      ParameterSpec.builder(int.class, "super");
-      fail();
-    } catch (Exception e) {
-      assertThat(e.getMessage()).isEqualTo("not a valid name: super");
-    }
+    assertThatThrownBy(() -> ParameterSpec.builder(int.class, "super"))
+        .hasMessage("not a valid name: super");
   }
 
   @Test public void nullAnnotationsAddition() {
-    try {
-      ParameterSpec.builder(int.class, "foo").addAnnotations(null);
-      fail();
-    } catch (Exception e) {
-      assertThat(e.getMessage())
-          .isEqualTo("annotationSpecs == null");
-    }
+    assertThatThrownBy(() -> ParameterSpec.builder(int.class, "foo").addAnnotations(null))
+        .hasMessage("annotationSpecs == null");
   }
 
   final class VariableElementFieldClass {
     String name;
   }
 
-  @Test public void fieldVariableElement() {
-    TypeElement classElement = getElement(VariableElementFieldClass.class);
+  @Test public void fieldVariableElement(Elements elements) {
+    TypeElement classElement = getElement(elements, VariableElementFieldClass.class);
     List<VariableElement> methods = fieldsIn(elements.getAllMembers(classElement));
     VariableElement element = findFirst(methods, "name");
 
-    try {
-      ParameterSpec.get(element);
-      fail();
-    } catch (IllegalArgumentException exception) {
-      assertThat(exception).hasMessageThat().isEqualTo("element is not a parameter");
-    }
+    assertThatThrownBy(() -> ParameterSpec.get(element))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("element is not a parameter");
+  }
+
+  @Target(ElementType.PARAMETER)
+  @interface Nullable {
   }
 
   final class VariableElementParameterClass {
@@ -111,14 +90,13 @@ public class ParameterSpecTest {
     }
   }
 
-  @Test public void parameterVariableElement() {
-    TypeElement classElement = getElement(VariableElementParameterClass.class);
+  @Test public void parameterVariableElement(Elements elements) {
+    TypeElement classElement = getElement(elements, VariableElementParameterClass.class);
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
     ExecutableElement element = findFirst(methods, "foo");
     VariableElement parameterElement = element.getParameters().get(0);
 
-    assertThat(ParameterSpec.get(parameterElement).toString())
-        .isEqualTo("java.lang.String bar");
+    assertThat(ParameterSpec.get(parameterElement)).hasToString("java.lang.String bar");
   }
 
   @Test public void addNonFinalModifier() {
@@ -126,13 +104,8 @@ public class ParameterSpecTest {
     modifiers.add(Modifier.FINAL);
     modifiers.add(Modifier.PUBLIC);
 
-    try {
-      ParameterSpec.builder(int.class, "foo")
-          .addModifiers(modifiers);
-      fail();
-    } catch (Exception e) {
-      assertThat(e.getMessage()).isEqualTo("unexpected parameter modifier: public");
-    }
+    assertThatThrownBy(() -> ParameterSpec.builder(int.class, "foo").addModifiers(modifiers))
+        .hasMessage("unexpected parameter modifier: public");
   }
 
   @Test public void modifyAnnotations() {
@@ -149,6 +122,6 @@ public class ParameterSpecTest {
             .addModifiers(Modifier.PUBLIC, Modifier.STATIC);
 
     builder.modifiers.remove(1);
-    assertThat(builder.build().modifiers).containsExactly(Modifier.PUBLIC);
+    assertThat(builder.build().modifiers).containsExactlyInAnyOrder(Modifier.PUBLIC);
   }
 }
