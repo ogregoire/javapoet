@@ -1008,4 +1008,24 @@ public final class JavaFileTest {
         + "  }\n"
         + "}\n");
   }
+
+  @Test public void recordFile() {
+    JavaFile file = JavaFile.builder("com.squareup.tacos",
+        TypeSpec.recordBuilder("Taco")
+            .recordConstructor(MethodSpec.compactConstructorBuilder()
+                .addParameter(ParameterizedTypeName.get(List.class, String.class), "toppings")
+                .addParameter(Date.class, "madeFreshDate")
+                .build())
+            .build())
+        .build();
+    assertThat(file).hasToString(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.String;\n"
+        + "import java.util.Date;\n"
+        + "import java.util.List;\n"
+        + "\n"
+        + "record Taco(List<String> toppings, Date madeFreshDate) {\n"
+        + "}\n");
+  }
 }

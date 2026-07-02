@@ -441,4 +441,29 @@ public final class MethodSpecTest {
     return CodeBlock.builder().addNamed(format, args).build();
   }
 
+  @Test public void compactConstructor() {
+    MethodSpec compact = MethodSpec.compactConstructorBuilder()
+        .addModifiers(Modifier.PUBLIC)
+        .addParameter(int.class, "x")
+        .addStatement("if (x < 0) throw new $T()", IllegalArgumentException.class)
+        .build();
+    assertThat(compact.compactConstructor).isTrue();
+    assertThat(compact.isConstructor()).isTrue();
+    assertThat(compact).hasToString(""
+        + "public Constructor {\n"
+        + "  if (x < 0) throw new java.lang.IllegalArgumentException();\n"
+        + "}\n");
+  }
+
+  @Test public void compactConstructorToBuilder() {
+    MethodSpec compact = MethodSpec.compactConstructorBuilder()
+        .addParameter(int.class, "x")
+        .build();
+    MethodSpec copy = compact.toBuilder().build();
+    assertThat(copy)
+        .isEqualTo(compact)
+        .hasSameHashCodeAs(compact);
+    assertThat(copy.compactConstructor).isTrue();
+  }
+
 }

@@ -27,7 +27,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
@@ -64,6 +63,7 @@ public final class TypeSpec {
   final Set<String> nestedTypesSimpleNames;
   public final List<Element> originatingElements;
   public final Set<String> alwaysQualifiedNames;
+  public final MethodSpec recordConstructor;
 
   private TypeSpec(Builder builder) {
     this.kind = builder.kind;
@@ -82,6 +82,7 @@ public final class TypeSpec {
     this.methodSpecs = Util.immutableList(builder.methodSpecs);
     this.typeSpecs = Util.immutableList(builder.typeSpecs);
     this.alwaysQualifiedNames = Util.immutableSet(builder.alwaysQualifiedNames);
+    this.recordConstructor = builder.recordConstructor;
 
     nestedTypesSimpleNames = new HashSet<>(builder.typeSpecs.size());
     List<Element> originatingElementsMutable = new ArrayList<>();
@@ -118,10 +119,15 @@ public final class TypeSpec {
     this.originatingElements = Collections.emptyList();
     this.nestedTypesSimpleNames = Collections.emptySet();
     this.alwaysQualifiedNames = Collections.emptySet();
+    this.recordConstructor = type.recordConstructor;
   }
 
   public boolean hasModifier(Modifier modifier) {
     return modifiers.contains(modifier);
+  }
+
+  private List<ParameterSpec> recordComponents() {
+    return recordConstructor != null ? recordConstructor.parameters : Collections.emptyList();
   }
 
   public static Builder classBuilder(String name) {
@@ -146,6 +152,14 @@ public final class TypeSpec {
 
   public static Builder enumBuilder(ClassName className) {
     return enumBuilder(checkNotNull(className, "className == null").simpleName());
+  }
+
+  public static Builder recordBuilder(String name) {
+    return new Builder(Kind.RECORD, checkNotNull(name, "name == null"), null);
+  }
+
+  public static Builder recordBuilder(ClassName className) {
+    return recordBuilder(checkNotNull(className, "className == null").simpleName());
   }
 
   public static Builder anonymousClassBuilder(String typeArgumentsFormat, Object... args) {
@@ -180,6 +194,7 @@ public final class TypeSpec {
     builder.staticBlock.add(staticBlock);
     builder.originatingElements.addAll(originatingElements);
     builder.alwaysQualifiedNames.addAll(alwaysQualifiedNames);
+    builder.recordConstructor = recordConstructor;
     return builder;
   }
 
@@ -213,15 +228,19 @@ public final class TypeSpec {
         // Push an empty type (specifically without nested types) for type-resolution.
         codeWriter.pushType(new TypeSpec(this));
 
-        codeWriter.emitJavadoc(javadoc);
+        if (kind == Kind.RECORD) {
+          codeWriter.emitJavadocWithParameters(javadoc, recordComponents());
+        } else {
+          codeWriter.emitJavadoc(javadoc);
+        }
         codeWriter.emitAnnotations(annotations, false);
         codeWriter.emitModifiers(modifiers, Util.union(implicitModifiers, kind.asMemberModifiers));
-        if (kind == Kind.ANNOTATION) {
-          codeWriter.emit("$L $L", "@interface", name);
-        } else {
-          codeWriter.emit("$L $L", kind.name().toLowerCase(Locale.US), name);
-        }
+        codeWriter.emit("$L $L", kind.keyword, name);
         codeWriter.emitTypeVariables(typeVariables);
+        if (kind == Kind.RECORD) {
+          codeWriter.emitParameters(recordComponents(),
+              recordConstructor != null && recordConstructor.varargs);
+        }
 
         List<TypeName> extendsTypes;
         List<TypeName> implementsTypes;
@@ -309,6 +328,13 @@ public final class TypeSpec {
         firstMember = false;
       }
 
+      // Compact record constructor.
+      if (recordConstructor != null && !recordConstructor.code.isEmpty()) {
+        if (!firstMember) codeWriter.emit("\n");
+        recordConstructor.emit(codeWriter, name, kind.implicitMethodModifiers);
+        firstMember = false;
+      }
+
       // Constructors.
       for (MethodSpec methodSpec : methodSpecs) {
         if (!methodSpec.isConstructor()) continue;
@@ -368,39 +394,48 @@ public final class TypeSpec {
   }
 
   public enum Kind {
-    CLASS(
+    CLASS("class",
         Collections.emptySet(),
         Collections.emptySet(),
         Collections.emptySet(),
         Collections.emptySet()),
 
-    INTERFACE(
+    INTERFACE("interface",
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
         Util.immutableSet(Collections.singletonList(Modifier.STATIC))),
 
-    ENUM(
+    ENUM("enum",
         Collections.emptySet(),
         Collections.emptySet(),
         Collections.emptySet(),
         Collections.singleton(Modifier.STATIC)),
 
-    ANNOTATION(
+    ANNOTATION("@interface",
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
         Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
-        Util.immutableSet(Collections.singletonList(Modifier.STATIC)));
+        Util.immutableSet(Collections.singletonList(Modifier.STATIC))),
 
+    RECORD("record",
+        Collections.emptySet(),
+        Collections.emptySet(),
+        Collections.emptySet(),
+        Collections.emptySet());
+
+    private final String keyword;
     private final Set<Modifier> implicitFieldModifiers;
     private final Set<Modifier> implicitMethodModifiers;
     private final Set<Modifier> implicitTypeModifiers;
     private final Set<Modifier> asMemberModifiers;
 
-    Kind(Set<Modifier> implicitFieldModifiers,
+    Kind(String keyword,
+        Set<Modifier> implicitFieldModifiers,
         Set<Modifier> implicitMethodModifiers,
         Set<Modifier> implicitTypeModifiers,
         Set<Modifier> asMemberModifiers) {
+      this.keyword = keyword;
       this.implicitFieldModifiers = implicitFieldModifiers;
       this.implicitMethodModifiers = implicitMethodModifiers;
       this.implicitTypeModifiers = implicitTypeModifiers;
@@ -417,6 +452,7 @@ public final class TypeSpec {
     private TypeName superclass = ClassName.OBJECT;
     private final CodeBlock.Builder staticBlock = CodeBlock.builder();
     private final CodeBlock.Builder initializerBlock = CodeBlock.builder();
+    private MethodSpec recordConstructor;
 
     public final Map<String, TypeSpec> enumConstants = new LinkedHashMap<>();
     public final List<AnnotationSpec> annotations = new ArrayList<>();
@@ -626,6 +662,16 @@ public final class TypeSpec {
       return this;
     }
 
+    public Builder recordConstructor(MethodSpec recordConstructor) {
+      if (kind != Kind.RECORD) {
+        throw new UnsupportedOperationException(kind + " can't have a record constructor");
+      }
+      checkArgument(recordConstructor.isConstructor(),
+          "record constructor of %s must be a constructor", this.name);
+      this.recordConstructor = recordConstructor;
+      return this;
+    }
+
     public Builder addMethods(Iterable<MethodSpec> methodSpecs) {
       checkArgument(methodSpecs != null, "methodSpecs == null");
       for (MethodSpec methodSpec : methodSpecs) {
@@ -826,7 +872,27 @@ public final class TypeSpec {
             kind.implicitTypeModifiers);
       }
 
-      boolean isAbstract = modifiers.contains(Modifier.ABSTRACT) || kind != Kind.CLASS;
+      if (kind == Kind.RECORD) {
+        if (recordConstructor != null) {
+          for (ParameterSpec parameterSpec : recordConstructor.parameters) {
+            checkArgument(parameterSpec.modifiers.isEmpty(),
+                "record component %s.%s must have no modifiers", name, parameterSpec.name);
+          }
+        }
+        for (FieldSpec fieldSpec : fieldSpecs) {
+          checkArgument(fieldSpec.hasModifier(Modifier.STATIC),
+              "record field %s.%s must be static", name, fieldSpec.name);
+        }
+        for (MethodSpec methodSpec : methodSpecs) {
+          checkArgument(!methodSpec.hasModifier(Modifier.NATIVE),
+              "record method %s.%s cannot be native", name, methodSpec.name);
+        }
+      }
+
+      boolean isAbstract = switch (kind) {
+        case CLASS, RECORD -> modifiers.contains(Modifier.ABSTRACT);
+        case INTERFACE, ENUM, ANNOTATION -> true;
+      };
       for (MethodSpec methodSpec : methodSpecs) {
         checkArgument(isAbstract || !methodSpec.hasModifier(Modifier.ABSTRACT),
             "non-abstract type %s cannot declare abstract method %s", name, methodSpec.name);

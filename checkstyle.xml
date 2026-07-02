@@ -6,6 +6,9 @@
 <module name="Checker">
   <property name="cacheFile" value="${checkstyle.cache.file}"/>
   <module name="SuppressWarningsFilter"/>
+  <module name="SuppressionFilter">
+    <property name="file" value="${checkstyle.suppressions.file}"/>
+  </module>
   <module name="NewlineAtEndOfFile"/>
   <module name="FileLength"/>
   <module name="FileTabCharacter"/>

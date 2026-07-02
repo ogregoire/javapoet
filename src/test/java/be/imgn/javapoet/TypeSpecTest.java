@@ -35,6 +35,7 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
+import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
@@ -2513,5 +2514,236 @@ public final class TypeSpecTest {
         + " */\n"
         + "class Taco {\n"
         + "}\n");
+  }
+
+  @Test public void basicRecord() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(String.class, "shell")
+            .addParameter(int.class, "fillings")
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.String;\n"
+        + "\n"
+        + "record Taco(String shell, int fillings) {\n"
+        + "}\n");
+  }
+
+  @Test public void emptyRecord() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco").build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "record Taco() {\n"
+        + "}\n");
+  }
+
+  @Test public void genericRecord() {
+    TypeVariableName t = TypeVariableName.get("T");
+    TypeSpec box = TypeSpec.recordBuilder("Box")
+        .addTypeVariable(t)
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(t, "value")
+            .build())
+        .build();
+    assertThat(toString(box)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "record Box<T>(T value) {\n"
+        + "}\n");
+  }
+
+  @Test public void recordImplementsInterface() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .addSuperinterface(ParameterizedTypeName.get(
+            ClassName.get(Comparable.class), ClassName.get("com.squareup.tacos", "Taco")))
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(int.class, "fillings")
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.Comparable;\n"
+        + "\n"
+        + "record Taco(int fillings) implements Comparable<Taco> {\n"
+        + "}\n");
+  }
+
+  @Test public void annotatedRecordAndComponent() {
+    ClassName deprecated = ClassName.get(Deprecated.class);
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .addAnnotation(deprecated)
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(ParameterSpec.builder(String.class, "shell")
+                .addAnnotation(deprecated)
+                .build())
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.Deprecated;\n"
+        + "import java.lang.String;\n"
+        + "\n"
+        + "@Deprecated\n"
+        + "record Taco(@Deprecated String shell) {\n"
+        + "}\n");
+  }
+
+  @Test public void varargsRecordComponent() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(String[].class, "toppings")
+            .varargs()
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.String;\n"
+        + "\n"
+        + "record Taco(String... toppings) {\n"
+        + "}\n");
+  }
+
+  @Test public void recordJavadocGetsParamTags() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .addJavadoc("A delicious taco.\n")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(ParameterSpec.builder(int.class, "fillings")
+                .addJavadoc("number of fillings\n")
+                .build())
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "/**\n"
+        + " * A delicious taco.\n"
+        + " *\n"
+        + " * @param fillings number of fillings\n"
+        + " */\n"
+        + "record Taco(int fillings) {\n"
+        + "}\n");
+  }
+
+  @Test public void recordCompactConstructorBody() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addModifiers(Modifier.PUBLIC)
+            .addParameter(int.class, "fillings")
+            .addStatement("if (fillings < 0) throw new $T()", IllegalArgumentException.class)
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "import java.lang.IllegalArgumentException;\n"
+        + "\n"
+        + "record Taco(int fillings) {\n"
+        + "  public Taco {\n"
+        + "    if (fillings < 0) throw new IllegalArgumentException();\n"
+        + "  }\n"
+        + "}\n");
+  }
+
+  @Test public void recordSecondaryConstructor() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(int.class, "fillings")
+            .build())
+        .addMethod(MethodSpec.constructorBuilder()
+            .addModifiers(Modifier.PUBLIC)
+            .addStatement("this(0)")
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "record Taco(int fillings) {\n"
+        + "  public Taco() {\n"
+        + "    this(0);\n"
+        + "  }\n"
+        + "}\n");
+  }
+
+  @Test public void recordConstructorOnNonRecordThrows() {
+    assertThatThrownBy(() -> TypeSpec.classBuilder("Taco")
+        .recordConstructor(MethodSpec.constructorBuilder().build()))
+        .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @Test public void recordComponentWithModifiersThrows() {
+    TypeSpec.Builder builder = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(ParameterSpec.builder(int.class, "fillings", Modifier.FINAL).build())
+            .build());
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test public void recordInstanceFieldThrows() {
+    TypeSpec.Builder builder = TypeSpec.recordBuilder("Taco")
+        .addField(int.class, "fillings", Modifier.PRIVATE);
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test public void recordStaticFieldAllowed() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .addField(FieldSpec.builder(int.class, "DEFAULT", Modifier.STATIC, Modifier.FINAL)
+            .initializer("0")
+            .build())
+        .build();
+    assertThat(toString(taco)).isEqualTo(""
+        + "package com.squareup.tacos;\n"
+        + "\n"
+        + "record Taco() {\n"
+        + "  static final int DEFAULT = 0;\n"
+        + "}\n");
+  }
+
+  @Test public void recordNativeMethodThrows() {
+    TypeSpec.Builder builder = TypeSpec.recordBuilder("Taco")
+        .addMethod(MethodSpec.methodBuilder("weird").addModifiers(Modifier.NATIVE).build());
+    assertThatThrownBy(builder::build).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test public void recordSuperclassThrows() {
+    assertThatThrownBy(() -> TypeSpec.recordBuilder("Taco").superclass(Object.class))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test public void recordToBuilder() {
+    TypeSpec taco = TypeSpec.recordBuilder("Taco")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addParameter(int.class, "fillings")
+            .build())
+        .build();
+    TypeSpec copy = taco.toBuilder().build();
+    assertThat(copy)
+        .isEqualTo(taco)
+        .hasSameHashCodeAs(taco);
+    assertThat(copy.recordConstructor).isEqualTo(taco.recordConstructor);
+  }
+
+  @Test public void recordCompiles() {
+    TypeSpec range = TypeSpec.recordBuilder("Range")
+        .recordConstructor(MethodSpec.compactConstructorBuilder()
+            .addModifiers(Modifier.PUBLIC)
+            .addParameter(int.class, "lo")
+            .addParameter(int.class, "hi")
+            .addStatement("if (lo > hi) throw new $T()", IllegalArgumentException.class)
+            .build())
+        .addMethod(MethodSpec.methodBuilder("length")
+            .addModifiers(Modifier.PUBLIC)
+            .returns(int.class)
+            .addStatement("return hi - lo")
+            .build())
+        .build();
+    JavaFileObject jfo = JavaFile.builder("example", range).build().toJavaFileObject();
+    assertThat(TestCompiler.compiles(jfo)).isTrue();
   }
 }
