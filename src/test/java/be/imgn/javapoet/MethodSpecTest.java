@@ -126,13 +126,14 @@ public final class MethodSpecTest {
     TypeElement classElement = getElement(elements, Everything.class);
     ExecutableElement methodElement = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     MethodSpec method = MethodSpec.overriding(methodElement).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "protected <T extends java.lang.Runnable & java.io.Closeable> java.lang.Runnable "
-        + "everything(\n"
-        + "    java.lang.String arg0, java.util.List<? extends T> arg1) throws java.io.IOException,\n"
-        + "    java.lang.SecurityException {\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            protected <T extends java.lang.Runnable & java.io.Closeable> java.lang.Runnable \
+            everything(
+                java.lang.String arg0, java.util.List<? extends T> arg1) throws java.io.IOException,
+                java.lang.SecurityException {
+            }
+            """);
   }
 
   @Test public void overrideGenerics(Elements elements) {
@@ -141,21 +142,23 @@ public final class MethodSpecTest {
     MethodSpec method = MethodSpec.overriding(methodElement)
         .addStatement("return null")
         .build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "<T, R, V extends java.lang.Throwable> T run(R param) throws V {\n"
-        + "  return null;\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            <T, R, V extends java.lang.Throwable> T run(R param) throws V {
+              return null;
+            }
+            """);
   }
 
   @Test public void overrideDoesNotCopyOverrideAnnotation(Elements elements) {
     TypeElement classElement = getElement(elements, HasAnnotation.class);
     ExecutableElement exec = getOnlyElement(methodsIn(classElement.getEnclosedElements()));
     MethodSpec method = MethodSpec.overriding(exec).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "public java.lang.String toString() {\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            public java.lang.String toString() {
+            }
+            """);
   }
 
   @Test public void overrideDoesNotCopyDefaultModifier(Elements elements, Types types) {
@@ -164,10 +167,11 @@ public final class MethodSpecTest {
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
     ExecutableElement exec = findFirst(methods, "spliterator");
     MethodSpec method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "public java.util.Spliterator<java.lang.Object> spliterator() {\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            public java.util.Spliterator<java.lang.Object> spliterator() {
+            }
+            """);
   }
 
   @Test public void overrideExtendsOthersWorksWithActualTypeParameters(Elements elements,
@@ -177,22 +181,23 @@ public final class MethodSpecTest {
     List<ExecutableElement> methods = methodsIn(elements.getAllMembers(classElement));
     ExecutableElement exec = findFirst(methods, "call");
     MethodSpec method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "public java.lang.Integer call() throws java.lang.Exception {\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            public java.lang.Integer call() throws java.lang.Exception {
+            }
+            """);
     exec = findFirst(methods, "compareTo");
     method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
+    assertThat(method).hasToString("@java.lang.Override\n"
         + "public int compareTo(" + ExtendsOthers.class.getCanonicalName() + " arg0) {\n"
         + "}\n");
     exec = findFirst(methods, "fail");
     method = MethodSpec.overriding(exec, classType, types).build();
-    assertThat(method).hasToString(""
-        + "@java.lang.Override\n"
-        + "public void fail() throws java.lang.IllegalStateException {\n"
-        + "}\n");
+    assertThat(method).hasToString("""
+            @java.lang.Override
+            public void fail() throws java.lang.IllegalStateException {
+            }
+            """);
   }
 
   @Test public void overrideFinalClassMethod(Elements elements) {
@@ -258,12 +263,13 @@ public final class MethodSpecTest {
         .addParameter(TypeName.DOUBLE, "money")
         .addJavadoc("Gets the best Taco\n")
         .build();
-    assertThat(methodSpec).hasToString(""
-        + "/**\n"
-        + " * Gets the best Taco\n"
-        + " */\n"
-        + "private void getTaco(double money) {\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            /**
+             * Gets the best Taco
+             */
+            private void getTaco(double money) {
+            }
+            """);
   }
 
   @Test public void withParameterJavaDoc() {
@@ -276,15 +282,16 @@ public final class MethodSpecTest {
             .build())
         .addJavadoc("Gets the best Taco money can buy.\n")
         .build();
-    assertThat(methodSpec).hasToString(""
-        + "/**\n"
-        + " * Gets the best Taco money can buy.\n"
-        + " *\n"
-        + " * @param money the amount required to buy the taco.\n"
-        + " * @param count the number of Tacos to buy.\n"
-        + " */\n"
-        + "void getTaco(double money, int count) {\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            /**
+             * Gets the best Taco money can buy.
+             *
+             * @param money the amount required to buy the taco.
+             * @param count the number of Tacos to buy.
+             */
+            void getTaco(double money, int count) {
+            }
+            """);
   }
 
   @Test public void withParameterJavaDocAndWithoutMethodJavadoc() {
@@ -296,13 +303,14 @@ public final class MethodSpecTest {
             .addJavadoc("the number of Tacos to buy.\n")
             .build())
         .build();
-    assertThat(methodSpec).hasToString(""
-        + "/**\n"
-        + " * @param money the amount required to buy the taco.\n"
-        + " * @param count the number of Tacos to buy.\n"
-        + " */\n"
-        + "void getTaco(double money, int count) {\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            /**
+             * @param money the amount required to buy the taco.
+             * @param count the number of Tacos to buy.
+             */
+            void getTaco(double money, int count) {
+            }
+            """);
   }
 
   @Test public void duplicateExceptionsIgnored() {
@@ -338,7 +346,10 @@ public final class MethodSpecTest {
         .setName("revisedMethod")
         .build();
 
-    assertThat(methodSpec).hasToString("" + "void revisedMethod() {\n" + "}\n");
+    assertThat(methodSpec).hasToString("""
+            void revisedMethod() {
+            }
+            """);
   }
 
   @Test public void modifyAnnotations() {
@@ -381,10 +392,11 @@ public final class MethodSpecTest {
         .addCode("codeWithNoNewline();")
         .build();
 
-    assertThat(methodSpec).hasToString(""
-        + "void method() {\n"
-        + "  codeWithNoNewline();\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            void method() {
+              codeWithNoNewline();
+            }
+            """);
   }
 
   /** Ensures that we don't add a duplicate newline if one is already present. */
@@ -393,10 +405,11 @@ public final class MethodSpecTest {
         .addCode("codeWithNoNewline();\n") // Have a newline already, so ensure we're not adding one
         .build();
 
-    assertThat(methodSpec).hasToString(""
-        + "void method() {\n"
-        + "  codeWithNoNewline();\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            void method() {
+              codeWithNoNewline();
+            }
+            """);
   }
 
   @Test public void controlFlowWithNamedCodeBlocks() {
@@ -410,12 +423,13 @@ public final class MethodSpecTest {
         .endControlFlow()
         .build();
 
-    assertThat(methodSpec).hasToString(""
-        + "void method() {\n"
-        + "  if (valueField > 5) {\n"
-        + "  } else if (valueField == 5) {\n"
-        + "  }\n"
-        + "}\n");
+    assertThat(methodSpec).hasToString("""
+            void method() {
+              if (valueField > 5) {
+              } else if (valueField == 5) {
+              }
+            }
+            """);
   }
 
   @Test public void doWhileWithNamedCodeBlocks() {
@@ -429,12 +443,13 @@ public final class MethodSpecTest {
         .endControlFlow(named("while ($field:N > $threshold:L)", m))
         .build();
 
-    assertThat(methodSpec).hasToString(""
-        + "void method() {\n" +
-        "  do {\n" +
-        "    valueField--;\n" +
-        "  } while (valueField > 5);\n" +
-        "}\n");
+    assertThat(methodSpec).hasToString("""
+            void method() {
+              do {
+                valueField--;
+              } while (valueField > 5);
+            }
+            """);
   }
 
   private static CodeBlock named(String format, Map<String, ?> args){
@@ -449,10 +464,11 @@ public final class MethodSpecTest {
         .build();
     assertThat(compact.compactConstructor).isTrue();
     assertThat(compact.isConstructor()).isTrue();
-    assertThat(compact).hasToString(""
-        + "public Constructor {\n"
-        + "  if (x < 0) throw new java.lang.IllegalArgumentException();\n"
-        + "}\n");
+    assertThat(compact).hasToString("""
+            public Constructor {
+              if (x < 0) throw new java.lang.IllegalArgumentException();
+            }
+            """);
   }
 
   @Test public void compactConstructorToBuilder() {

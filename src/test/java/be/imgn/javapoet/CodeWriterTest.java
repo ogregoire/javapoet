@@ -14,10 +14,12 @@ public class CodeWriterTest {
         StringBuilder out = new StringBuilder();
         new CodeWriter(out).emitJavadoc(javadocCodeBlock);
         assertThat(out).hasToString(
-                "/**\n" +
-                        " * A\n" +
-                        " *\n" +
-                        " * B\n" +
-                        " */\n");
+                """
+                        /**
+                         * A
+                         *
+                         * B
+                         */
+                        """);
     }
 }

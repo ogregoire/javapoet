@@ -193,8 +193,7 @@ public class AnnotatedTypeNameTest {
                 .build())
         .varargs()
         .build();
-    assertThat(varargsMethod).hasToString(""
-        + "void m(java.lang.Object @" + TUA + " []... p) {\n"
+    assertThat(varargsMethod).hasToString("void m(java.lang.Object @" + TUA + " []... p) {\n"
         + "}\n");
   }
 
@@ -208,8 +207,7 @@ public class AnnotatedTypeNameTest {
                 .build())
         .varargs()
         .build();
-    assertThat(varargsMethod).hasToString(""
-        + "void m(java.lang.Object[] @" + TUA + " ... p) {\n"
+    assertThat(varargsMethod).hasToString("void m(java.lang.Object[] @" + TUA + " ... p) {\n"
         + "}\n");
   }
 }

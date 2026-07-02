@@ -63,11 +63,12 @@ statement class or syntax tree nodes. Instead, JavaPoet uses strings for code bl
 
 ```java
 MethodSpec main = MethodSpec.methodBuilder("main")
-    .addCode(""
-        + "int total = 0;\n"
-        + "for (int i = 0; i < 10; i++) {\n"
-        + "  total += i;\n"
-        + "}\n")
+    .addCode("""
+            int total = 0;
+            for (int i = 0; i < 10; i++) {
+              total += i;
+            }
+            """)
     .build();
 ```
 
@@ -860,8 +861,10 @@ MethodSpec dismiss = MethodSpec.methodBuilder("dismiss")
         + "participants in the conversation will continue to see the\n"
         + "message in their own history unless they also delete it.\n")
     .addJavadoc("\n")
-    .addJavadoc("<p>Use {@link #delete($T)} to delete the entire\n"
-        + "conversation for all participants.\n", Conversation.class)
+    .addJavadoc("""
+            <p>Use {@link #delete($T)} to delete the entire
+            conversation for all participants.
+            """, Conversation.class)
     .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
     .addParameter(Message.class, "message")
     .build();
